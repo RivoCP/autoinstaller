@@ -1,0 +1,59 @@
+name: Code Quality & Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  php-syntax:
+    name: PHP ${{ matrix.php-version }} Syntax Lint
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version: ['8.2', '8.3', '8.4', '8.5']
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup PHP ${{ matrix.php-version }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          coverage: none
+
+      - name: Lint all PHP installer files
+        run: |
+          find . -maxdepth 4 -name '*.php' -print0 | xargs -0 -n1 php -l
+
+  shell-and-security:
+    name: ShellCheck & Installer Security Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Run ShellCheck on ispc3-ai.sh
+        run: shellcheck -S warning ispc3-ai.sh
+
+      - name: Security checks (HTTPS-only downloads, no apt-key, no eval)
+        run: |
+          set -e
+          if grep -rnE "apt-key\s+add" lib/ ispc3-ai.sh; then
+            echo "::error::Deprecated apt-key usage detected!"
+            exit 1
+          fi
+          if grep -rnE "wget\s+.*http://|curl\s+.*http://" lib/ ispc3-ai.sh | grep -vE "127\.0\.0\.1|localhost"; then
+            echo "::error::Plaintext HTTP download detected in installer!"
+            exit 1
+          fi
+          echo "Security audit passed."

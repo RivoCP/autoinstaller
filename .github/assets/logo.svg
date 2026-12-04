@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="RivoCP Logo">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1220"/>
+      <stop offset="100%" stop-color="#13223b"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="48" fill="url(#bg)"/>
+  <path d="M128 34 L204 64 V126 C204 174 171 208 128 224 C85 208 52 174 52 126 V64 Z" fill="none" stroke="url(#accent)" stroke-width="10" stroke-linejoin="round"/>
+  <rect x="82" y="84" width="92" height="22" rx="6" fill="url(#accent)" opacity="0.95"/>
+  <rect x="82" y="117" width="92" height="22" rx="6" fill="url(#accent)" opacity="0.78"/>
+  <rect x="82" y="150" width="92" height="22" rx="6" fill="url(#accent)" opacity="0.62"/>
+  <circle cx="98" cy="95" r="4" fill="#0b1220"/>
+  <circle cx="98" cy="128" r="4" fill="#0b1220"/>
+  <circle cx="98" cy="161" r="4" fill="#0b1220"/>
+</svg>
