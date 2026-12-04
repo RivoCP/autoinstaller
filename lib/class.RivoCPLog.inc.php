@@ -7,7 +7,7 @@ require_once LIB_DIR . '/libbashcolor.inc.php';
  *
  * @author croydon
  */
-class ISPConfigLog {
+class RivoCPLog {
 	const PRIO_DEBUG = 0;
 	const PRIO_INFO = 1;
 	const PRIO_WARN = 2;
@@ -27,17 +27,17 @@ class ISPConfigLog {
 		if(array_key_exists($priority, self::PRIORITY_TEXT)) {
 			self::$priority = $priority;
 		} else {
-			throw new ISPConfigLogException('Invalid logging priority: ' . $priority);
+			throw new RivoCPLogException('Invalid logging priority: ' . $priority);
 		}
 	}
 	
 	public static function setLogFile($filename) {
 		if(strpos($filename, '/') !== false || strpos($filename, '..') !== false) {
-			throw new ISPConfigLogException('Insecure log filename: ' . $filename);
+			throw new RivoCPLogException('Insecure log filename: ' . $filename);
 		}
 		
 		if(!preg_match('/^[a-zA-Z0-9_\-\.]+$/', $filename)) {
-			throw new ISPConfigLogException('Invalid log filename: ' . $filename);
+			throw new RivoCPLogException('Invalid log filename: ' . $filename);
 		}
 		
 		if(!$filename) {
@@ -118,28 +118,28 @@ class ISPConfigLog {
 	 * @param string $message
 	 * @param int $priority
 	 * @param boolean $output
-	 * @throws ISPConfigLogException
+	 * @throws RivoCPLogException
 	 */
-	private static function log($message, $priority = ISPConfigLog::PRIO_INFO, $output = false) {
+	private static function log($message, $priority = RivoCPLog::PRIO_INFO, $output = false) {
 		if(self::$priority > $priority) {
 			return;
 		}
 		
 		if(!@is_dir(LOG_DIR)) {
 			if(!@mkdir(LOG_DIR, 0770, true)) {
-				throw new ISPConfigLogException('Log path ' . LOG_DIR . ' could not be created.');
+				throw new RivoCPLogException('Log path ' . LOG_DIR . ' could not be created.');
 			}
 		}
 		
 		if(!isset(self::PRIORITY_TEXT[$priority])) {
-			throw new ISPConfigLogException('Invalid logging priority ' . $priority . ' provided.');
+			throw new RivoCPLogException('Invalid logging priority ' . $priority . ' provided.');
 		}
 		
 		$log_file = LOG_DIR . '/' . self::$logfile;
 
 		if(!@is_file($log_file)) {
 			if(!@touch($log_file)) {
-				throw new ISPConfigLogException('Log file ' . $log_file . ' could not be created.');
+				throw new RivoCPLogException('Log file ' . $log_file . ' could not be created.');
 			}
 			chmod($log_file, 0660);
 		}
@@ -155,10 +155,10 @@ class ISPConfigLog {
 		
 		$fp = @fopen($log_file, 'a');
 		if(!$fp) {
-			throw new ISPConfigLogException('Could not open logfile ' . $log_file . '.');
+			throw new RivoCPLogException('Could not open logfile ' . $log_file . '.');
 		}
 		if(!@fwrite($fp, date('d.m.Y-H:i:s') . ' - ' . $caller['file'] . ':' . $caller['line'] . ': [' . self::PRIORITY_TEXT[$priority] . '] ' . PXBashColor::getCleanString($message) . "\n")) {
-			throw new ISPConfigLogException('Could not write to logfile ' . $log_file . '.');
+			throw new RivoCPLogException('Could not write to logfile ' . $log_file . '.');
 		}
 		fclose($fp);
 		
@@ -182,7 +182,7 @@ class ISPConfigLog {
 	 * @param boolean $output
 	 */
 	public static function debug($message, $output = false) {
-		self::log($message, ISPConfigLog::PRIO_DEBUG, $output);
+		self::log($message, RivoCPLog::PRIO_DEBUG, $output);
 	}
 	
 	/**
@@ -190,7 +190,7 @@ class ISPConfigLog {
 	 * @param boolean $output
 	 */
 	public static function info($message, $output = false) {
-		self::log($message, ISPConfigLog::PRIO_INFO, $output);
+		self::log($message, RivoCPLog::PRIO_INFO, $output);
 	}
 	
 	/**
@@ -198,7 +198,7 @@ class ISPConfigLog {
 	 * @param boolean $output
 	 */
 	public static function warn($message, $output = false) {
-		self::log($message, ISPConfigLog::PRIO_WARN, $output);
+		self::log($message, RivoCPLog::PRIO_WARN, $output);
 	}
 	
 	/**
@@ -206,6 +206,6 @@ class ISPConfigLog {
 	 * @param boolean $output
 	 */
 	public static function error($message, $output = false) {
-		self::log($message, ISPConfigLog::PRIO_ERROR, $output);
+		self::log($message, RivoCPLog::PRIO_ERROR, $output);
 	}
 }

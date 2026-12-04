@@ -7,6 +7,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -21,8 +24,15 @@ jobs:
         php-version: ['8.2', '8.3', '8.4', '8.5']
 
     steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@v2
+        with:
+          egress-policy: audit
+
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Setup PHP ${{ matrix.php-version }}
         uses: shivammathur/setup-php@v2
@@ -39,20 +49,27 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@v2
+        with:
+          egress-policy: audit
+
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      - name: Run ShellCheck on ispc3-ai.sh
-        run: shellcheck -S warning ispc3-ai.sh
+      - name: Run ShellCheck on rivocp-ai.sh
+        run: shellcheck -S warning rivocp-ai.sh
 
-      - name: Security checks (HTTPS-only downloads, no apt-key, no eval)
+      - name: Security checks (HTTPS-only downloads, no apt-key)
         run: |
           set -e
-          if grep -rnE "apt-key\s+add" lib/ ispc3-ai.sh; then
+          if grep -rnE "apt-key\s+add" lib/ rivocp-ai.sh; then
             echo "::error::Deprecated apt-key usage detected!"
             exit 1
           fi
-          if grep -rnE "wget\s+.*http://|curl\s+.*http://" lib/ ispc3-ai.sh | grep -vE "127\.0\.0\.1|localhost"; then
+          if grep -rnE "wget\s+.*http://|curl\s+.*http://" lib/ rivocp-ai.sh | grep -vE "127\.0\.0\.1|localhost"; then
             echo "::error::Plaintext HTTP download detected in installer!"
             exit 1
           fi

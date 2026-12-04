@@ -419,19 +419,19 @@ class RivoCPDatabase {
 					$this->_iWriteId = null;
 				}
 
-				ISPConfigLog::info('MySQL ping failed, trying reconnect.');
+				RivoCPLog::info('MySQL ping failed, trying reconnect.');
 				$useCon = @mysqli_connect($this->sHost, $this->sUserName, $this->sPassword, $this->sDataBase, $this->sPort);
 				$this->errorNumber = mysqli_connect_errno();
 				if(!is_object($useCon) || $this->errorNumber) {
 					if($this->errorNumber == '111') {
 						// server is not available
-						ISPConfigLog::info('MySQL server unreachable at the moment. Waiting for next reconnect try.');
+						RivoCPLog::info('MySQL server unreachable at the moment. Waiting for next reconnect try.');
 						sleep(30); // additional seconds, please!
 					} elseif($this->errorNumber == '2006') {
-						ISPConfigLog::info('MySQL server has gone away. Waiting for next reconnect try.');
+						RivoCPLog::info('MySQL server has gone away. Waiting for next reconnect try.');
 						sleep(5);
 					} elseif($this->errorNumber == '2002') {
-						ISPConfigLog::info('MySQL server socket unreachable at the moment. Waiting for next reconnect try.');
+						RivoCPLog::info('MySQL server socket unreachable at the moment. Waiting for next reconnect try.');
 						sleep(5);
 					}
 
@@ -448,7 +448,7 @@ class RivoCPDatabase {
 						sleep($pause_for);
 					}
 				} else {
-					ISPConfigLog::info('Reconnected to MySQL.');
+					RivoCPLog::info('Reconnected to MySQL.');
 					if($bUseRead) {
 						$this->_iReadId = &$useCon;
 					} else {
@@ -498,7 +498,7 @@ class RivoCPDatabase {
 					$this->_sqlerror('Falsche Anfrage / Wrong Query', false, 'SQL-Query = ' . $sQuery);
 					return false;
 				} else {
-					ISPConfigLog::info('DB Query failed with code ' . $errno . ', retrying.');
+					RivoCPLog::info('DB Query failed with code ' . $errno . ', retrying.');
 				}
 			}
 		}
@@ -506,8 +506,8 @@ class RivoCPDatabase {
 
 		$iDuration = $this->_end_timer();
 
-		ISPConfigLog::debug('DB Query: ' . $sQuery);
-		ISPConfigLog::debug('DB Query duration: ' . $iDuration);
+		RivoCPLog::debug('DB Query: ' . $sQuery);
+		RivoCPLog::debug('DB Query duration: ' . $iDuration);
 
 		return is_bool($this->_iQueryId) ? $this->_iQueryId : new RivoCPDatabaseResult($this->_iQueryId, $this->_iReadId);
 	}
@@ -538,7 +538,7 @@ class RivoCPDatabase {
 					$this->_sqlerror('Falsche Anfrage / Wrong Query', false, 'SQL-Query = ' . $sQuery);
 					return false;
 				} else {
-					ISPConfigLog::info('DB Query failed with code ' . $errno . ', retrying.');
+					RivoCPLog::info('DB Query failed with code ' . $errno . ', retrying.');
 				}
 			}
 		}
@@ -546,8 +546,8 @@ class RivoCPDatabase {
 
 		$iDuration = $this->_end_timer();
 
-		ISPConfigLog::debug('DB Query: ' . $sQuery);
-		ISPConfigLog::debug('DB Query duration: ' . $iDuration);
+		RivoCPLog::debug('DB Query: ' . $sQuery);
+		RivoCPLog::debug('DB Query duration: ' . $iDuration);
 		
 		return is_bool($this->_iQueryId) ? $this->_iQueryId : new RivoCPDatabaseResult($this->_iQueryId, $this->_iWriteId);
 	}
@@ -697,10 +697,10 @@ class RivoCPDatabase {
 	 */
 	public function escape($sString) {
 		if(!is_string($sString) && !is_numeric($sString)) {
-			ISPConfigLog::warn('NON-String given in escape function! (' . gettype($sString) . ')', true);
+			RivoCPLog::warn('NON-String given in escape function! (' . gettype($sString) . ')', true);
 			
 			$sAddMsg = getDebugBacktrace();
-			ISPConfigLog::info($sAddMsg);
+			RivoCPLog::info($sAddMsg);
 			$sString = '';
 		}
 
@@ -713,7 +713,7 @@ class RivoCPDatabase {
 					$sString = mb_convert_encoding($sString, 'UTF-8');
 				}
 			}
-		} elseif(!ISPConfigFunctions::check_utf8($sString)) {
+		} elseif(!RivoCPFunctions::check_utf8($sString)) {
 			$sString = utf8_encode($sString);
 		}
 
@@ -742,7 +742,7 @@ class RivoCPDatabase {
 
 		$sAddMsg .= getDebugBacktrace();
 
-		ISPConfigLog::warn('Database query failed: ' . $mysql_error . ' (' . $mysql_errno . ') ' . $sAddMsg, true);
+		RivoCPLog::warn('Database query failed: ' . $mysql_error . ' (' . $mysql_errno . ') ' . $sAddMsg, true);
 	}
 
 }

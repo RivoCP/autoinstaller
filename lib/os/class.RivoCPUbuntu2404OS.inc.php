@@ -8,7 +8,7 @@ class RivoCPUbuntu2404OS extends RivoCPUbuntu2204OS {
 
 	protected function configureApt() {
 		// enable contrib and non-free
-		ISPConfigLog::info('Configuring apt repositories.', true);
+		RivoCPLog::info('Configuring apt repositories.', true);
 
 		if($this->getOSArchitecture() == 'arm64') {
 			$contents = '# updated by RivoCP auto installer

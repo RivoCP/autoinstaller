@@ -5,7 +5,7 @@
  *
  * @author croydon
  */
-class ISPConfigHTTPResponse {
+class RivoCPHTTPResponse {
 	private $headers = null;
 	private $body = null;
 	private $json_body = null;

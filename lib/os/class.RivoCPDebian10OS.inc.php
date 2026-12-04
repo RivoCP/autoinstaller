@@ -6,7 +6,7 @@
  */
 class RivoCPDebian10OS extends RivoCPDebianOS {
 	protected function updateMySQLConfig($mysql_root_pw) {
-		ISPConfigLog::info('Writing MySQL config files.', true);
+		RivoCPLog::info('Writing MySQL config files.', true);
 		$this->replaceContents('/etc/mysql/debian.cnf', array('/^password\s*=.*$/m' => 'password = ' . $mysql_root_pw));
 		$this->replaceContents('/etc/mysql/mariadb.conf.d/50-server.cnf', array('/^bind-address/m' => '#bind-address'), true, 'mysqld');
 	}
@@ -64,7 +64,7 @@ class RivoCPDebian10OS extends RivoCPDebianOS {
 	}
 
 	protected function addBusterBackportsRepo() {
-		ISPConfigLog::info('Activating Buster Backports repository.', true);
+		RivoCPLog::info('Activating Buster Backports repository.', true);
 		$cmd = 'echo "deb http://deb.debian.org/debian buster-backports main" > /etc/apt/sources.list.d/buster-backports.list';
 		$result = $this->exec($cmd);
 		if($result === false) {

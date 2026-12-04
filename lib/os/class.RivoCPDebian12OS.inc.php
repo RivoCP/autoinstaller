@@ -1,6 +1,6 @@
 <?php
 
-require __DIR__ . '/class.ISPConfigDebian11OS.inc.php';
+require __DIR__ . '/class.RivoCPDebian11OS.inc.php';
 
 /**
  * Description of class
@@ -64,7 +64,7 @@ class RivoCPDebian12OS extends RivoCPDebian11OS {
 	}
 
 	protected function installMailman($host_name) {
-		ISPConfigLog::info('RivoCP does not yet support mailman3 and mailman2 is no longer available in Debian 12.', true);
+		RivoCPLog::info('RivoCP does not yet support mailman3 and mailman2 is no longer available in Debian 12.', true);
 		return;
 	}
 

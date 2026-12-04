@@ -7,7 +7,7 @@ CURDIR=$(pwd)
 BASEDIR=$(dirname "$0")
 BASEDIR=$(realpath "${BASEDIR}" 2>/dev/null || pwd)
 
-ISPCONFIG_REPO="${ISPCONFIG_REPO:-RivoCP/rivocp}"
+RIVOCP_REPO="${RIVOCP_REPO:-RivoCP/autoinstaller}"
 CURL=$(command -v curl || true)
 WGET=$(command -v wget || true)
 PHP=$(command -v php || true)
@@ -40,14 +40,14 @@ fi
 
 INSTALL_DIR=""
 TMPDIR=""
-if [ -f "$BASEDIR/ispconfig.ai.php" ] ; then
+if [ -f "$BASEDIR/rivocp.ai.php" ] ; then
 	INSTALL_DIR="$BASEDIR"
 else
-	TMPDIR=$(mktemp -d /tmp/ispconfig-ai.XXXXXXXXXX)
+	TMPDIR=$(mktemp -d /tmp/rivocp-ai.XXXXXXXXXX)
 	chmod 0700 "$TMPDIR"
 	trap 'rm -rf "$TMPDIR"' EXIT INT TERM
 
-	URL="https://github.com/${ISPCONFIG_REPO}/archive/refs/heads/main.tar.gz"
+	URL="https://github.com/${RIVOCP_REPO}/archive/refs/heads/main.tar.gz"
 	if [ -n "$CURL" ] ; then
 		if [ -n "${GITHUB_TOKEN:-}" ] ; then
 			"$CURL" -fsSL -H "Authorization: Bearer ${GITHUB_TOKEN}" -o "$TMPDIR/repo.tar.gz" "$URL"
@@ -63,14 +63,14 @@ else
 	fi
 
 	if [ ! -f "$TMPDIR/repo.tar.gz" ] ; then
-		echo "Failed downloading Autoinstaller from GitHub (${ISPCONFIG_REPO})."
+		echo "Failed downloading Autoinstaller from GitHub (${RIVOCP_REPO})."
 		exit 1
 	fi
 
 	mkdir -p "$TMPDIR/src"
 	tar -C "$TMPDIR/src" --strip-components=1 -xzf "$TMPDIR/repo.tar.gz" || { echo "Failed extracting Autoinstaller"; exit 1; }
 	rm -f "$TMPDIR/repo.tar.gz"
-	INSTALL_DIR="$TMPDIR/src/autoinstaller"
+	INSTALL_DIR="$TMPDIR/src"
 fi
 
 # Translate RivoCP multi-server --role=<role> shortcut into autoinstaller flags
@@ -108,11 +108,11 @@ done
 TTY=$(ps ax | grep "^[ ]*"$$ | head -n 1 | awk '{ print $2 }' 2>/dev/null)
 if [ -n "$TTY" ] && [ -e "/dev/${TTY}" ] ; then
 	# shellcheck disable=SC2086
-	"${PHP}" -q "$INSTALL_DIR/ispconfig.ai.php" $ROLE_ARGS $FORWARD_ARGS < "/dev/${TTY}"
+	"${PHP}" -q "$INSTALL_DIR/rivocp.ai.php" $ROLE_ARGS $FORWARD_ARGS < "/dev/${TTY}"
 else
 	echo "It seems you are not using a TTY. Please add --i-know-what-i-am-doing to the arguments."
 	# shellcheck disable=SC2086
-	"${PHP}" -q "$INSTALL_DIR/ispconfig.ai.php" $ROLE_ARGS $FORWARD_ARGS
+	"${PHP}" -q "$INSTALL_DIR/rivocp.ai.php" $ROLE_ARGS $FORWARD_ARGS
 fi
 
 cd "${CURDIR}" || true

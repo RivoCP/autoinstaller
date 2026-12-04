@@ -1,6 +1,6 @@
 <?php
 
-require __DIR__ . '/class.ISPConfigDebian12OS.inc.php';
+require __DIR__ . '/class.RivoCPDebian12OS.inc.php';
 
 /**
  * Debian 13 (Trixie) specific installer class
@@ -18,7 +18,7 @@ class RivoCPDebian13OS extends RivoCPDebian12OS {
 		$deb822_file = '/etc/apt/sources.list.d/debian.sources';
 
 		if(file_exists($deb822_file)) {
-			ISPConfigLog::info('Enabling contrib and non-free repositories (deb822 format).', true);
+			RivoCPLog::info('Enabling contrib and non-free repositories (deb822 format).', true);
 			$content = file_get_contents($deb822_file);
 
 			// Add contrib to Components line if not present
@@ -91,11 +91,11 @@ class RivoCPDebian13OS extends RivoCPDebian12OS {
 
 	protected function addGoAccessRepo() {
 		// GoAccess is available in Debian 13 official repositories, no external repo needed
-		ISPConfigLog::info('Using GoAccess from Debian repositories.', true);
+		RivoCPLog::info('Using GoAccess from Debian repositories.', true);
 	}
 
 	protected function installMailman($host_name) {
-		ISPConfigLog::info('RivoCP does not yet support mailman3 and mailman2 is no longer available in Debian 13.', true);
+		RivoCPLog::info('RivoCP does not yet support mailman3 and mailman2 is no longer available in Debian 13.', true);
 		return;
 	}
 
@@ -121,7 +121,7 @@ class RivoCPDebian13OS extends RivoCPDebian12OS {
 		// Handle pure 'system' case
 		if($use_php === 'system') {
 			$_GET['use-php'] = '8.4';
-			ISPConfigLog::info('Debian 13: Changed --use-php=system to --use-php=8.4 (php8.4-imap not available in system repos)', true);
+			RivoCPLog::info('Debian 13: Changed --use-php=system to --use-php=8.4 (php8.4-imap not available in system repos)', true);
 			return;
 		}
 
@@ -141,7 +141,7 @@ class RivoCPDebian13OS extends RivoCPDebian12OS {
 			}
 
 			$_GET['use-php'] = implode(',', $versions);
-			ISPConfigLog::info('Debian 13: Replaced "system" with "8.4" in --use-php option (php8.4-imap not available in system repos)', true);
+			RivoCPLog::info('Debian 13: Replaced "system" with "8.4" in --use-php option (php8.4-imap not available in system repos)', true);
 		}
 	}
 

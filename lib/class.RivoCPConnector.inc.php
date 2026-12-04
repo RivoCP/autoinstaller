@@ -102,7 +102,7 @@ class RivoCPConnector {
 	public static function generateKeyPair() {
 		if(!@is_dir(TMP_DIR)) {
 			if(!@mkdir(TMP_DIR, 0777, true)) {
-				throw new ISPConfigLogException('Temp path ' . TMP_DIR . ' could not be created.');
+				throw new RivoCPLogException('Temp path ' . TMP_DIR . ' could not be created.');
 			}
 		}
 		

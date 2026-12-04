@@ -4,7 +4,7 @@
  *
  * @author croydon
  */
-class RivoCPDebianOS extends ISPConfigBaseOS {
+class RivoCPDebianOS extends RivoCPBaseOS {
 	protected $sshPort = '22';
 
 	public function getPackageVersion($package) {
@@ -92,7 +92,7 @@ class RivoCPDebianOS extends ISPConfigBaseOS {
 	}
 
 	protected function updateMySQLConfig($mysql_root_pw) {
-		ISPConfigLog::info('Writing MySQL config files.', true);
+		RivoCPLog::info('Writing MySQL config files.', true);
 		$this->replaceContents('/etc/mysql/debian.cnf', array('/^password\s*=.*$/m' => 'password = ' . $mysql_root_pw));
 		$this->replaceContents('/etc/mysql/mariadb.conf.d/50-server.cnf', array('/^bind-address/m' => '#bind-address', '/^sql-mode\s*=.*?$/m' => 'sql-mode = "NO_ENGINE_SUBSTITUTION"'), true, 'mysqld');
 	}
@@ -254,7 +254,7 @@ class RivoCPDebianOS extends ISPConfigBaseOS {
 	}
 
 	protected function setDefaultPHP() {
-		ISPConfigLog::info('Setting default system PHP version.', true);
+		RivoCPLog::info('Setting default system PHP version.', true);
 		$cmd = 'update-alternatives --set php /usr/bin/php' . $this->getSystemPHPVersion();
 		$result = $this->exec($cmd);
 		if($result === false) {
@@ -289,7 +289,7 @@ class RivoCPDebianOS extends ISPConfigBaseOS {
 			return;
 		}
 
-		ISPConfigLog::info('Adding PHP-FPM systemd override for RivoCP.', true);
+		RivoCPLog::info('Adding PHP-FPM systemd override for RivoCP.', true);
 
 		$override_content = "[Service]\nReadWritePaths=/usr/local/ispconfig/interface/temp\n";
 
@@ -309,7 +309,7 @@ class RivoCPDebianOS extends ISPConfigBaseOS {
 			return;
 		}
 
-		ISPConfigLog::info('Installing phpMyAdmin', true);
+		RivoCPLog::info('Installing phpMyAdmin', true);
 
 		if(!is_dir('/usr/share/phpmyadmin')) {
 			mkdir('/usr/share/phpmyadmin', 0755, true);
@@ -323,7 +323,7 @@ class RivoCPDebianOS extends ISPConfigBaseOS {
 		touch('/etc/phpmyadmin/htpasswd.setup');
 
 		// Get latest download URL for phpMyAdmin
-		$versionfile = ISPConfigFunctions::url_get_contents("https://www.phpmyadmin.net/home_page/version.txt");
+		$versionfile = RivoCPFunctions::url_get_contents("https://www.phpmyadmin.net/home_page/version.txt");
 		if($versionfile === false) {
 			throw new RivoCPOSException('Failed to fetch phpMyAdmin version information.');
 		}
@@ -404,7 +404,7 @@ Alias /phpmyadmin /usr/share/phpmyadmin
 			$this->restartService('apache2');
 		}
 
-		$pma_pass = ISPConfigFunctions::generatePassword(15);
+		$pma_pass = RivoCPFunctions::generatePassword(15);
 		$pma_pass_enc = preg_replace('/[\'\\\\]/', '\\$1', $pma_pass);
 
 		$queries = array(
@@ -419,14 +419,14 @@ Alias /phpmyadmin /usr/share/phpmyadmin
 			$cmd = 'mysql --defaults-file=/etc/mysql/debian.cnf -e ' . escapeshellarg($query) . ' 2>&1';
 			$result = $this->exec($cmd);
 			if($result === false) {
-				ISPConfigLog::warn('Query ' . $query . ' failed.', true);
+				RivoCPLog::warn('Query ' . $query . ' failed.', true);
 			}
 		}
 
 		$cmd = 'mysql --defaults-file=/etc/mysql/debian.cnf -D phpmyadmin < /usr/share/phpmyadmin/sql/create_tables.sql';
 		$result = $this->exec($cmd);
 		if($result === false) {
-			ISPConfigLog::warn('Command ' . $cmd . ' failed.', true);
+			RivoCPLog::warn('Command ' . $cmd . ' failed.', true);
 		}
 
 		$uncomment = array(
@@ -448,7 +448,7 @@ Alias /phpmyadmin /usr/share/phpmyadmin
 	}
 
 	protected function fixDbconfigCommon() {
-		ISPConfigLog::info('Fixing dbconfig-common if neccessary');
+		RivoCPLog::info('Fixing dbconfig-common if neccessary');
 		$replacements = array(
 			'/_dbc_nodb="yes" dbc_mysql_exec/' => '_dbc_nodb="yes"; dbc_mysql_exec'
 		);
@@ -521,7 +521,7 @@ Alias /phpmyadmin /usr/share/phpmyadmin
 
 	protected function configureApt() {
 		// enable contrib and non-free
-		ISPConfigLog::info('Enabling contrib and non-free repositories.', true);
+		RivoCPLog::info('Enabling contrib and non-free repositories.', true);
 		$replacements = array(
 			'/^(deb.*\s+?main)\b(.*?)$/m' => [
 				'replace' => '$1 $2 contrib',
@@ -537,7 +537,7 @@ Alias /phpmyadmin /usr/share/phpmyadmin
 	}
 
 	protected function addSuryRepo() {
-		ISPConfigLog::info('Activating sury php repository.', true);
+		RivoCPLog::info('Activating sury php repository.', true);
 		$cmd = 'wget -O /etc/apt/trusted.gpg.d/php.gpg https://packages.sury.org/php/apt.gpg >/dev/null 2>&1 ; echo "deb https://packages.sury.org/php/ $(lsb_release -c -s) main" > /etc/apt/sources.list.d/php.list';
 		$result = $this->exec($cmd);
 		if($result === false) {
@@ -546,7 +546,7 @@ Alias /phpmyadmin /usr/share/phpmyadmin
 	}
 
 	protected function addGoAccessRepo() {
-		ISPConfigLog::info('Activating GoAccess repository.', true);
+		RivoCPLog::info('Activating GoAccess repository.', true);
 		$cmd = 'mkdir -p /etc/apt/keyrings ; wget -q -O - https://deb.goaccess.io/gnugpg.key | gpg --dearmor | tee /etc/apt/keyrings/goaccess.gpg > /dev/null ; echo "deb [signed-by=/etc/apt/keyrings/goaccess.gpg] https://deb.goaccess.io/ $(lsb_release -cs) main" | tee /etc/apt/sources.list.d/goaccess.list >/dev/null 2>&1';
 		$result = $this->exec($cmd);
 		if($result === false) {
@@ -555,7 +555,7 @@ Alias /phpmyadmin /usr/share/phpmyadmin
 	}
 
 	protected function addRspamdRepo() {
-		ISPConfigLog::info('Activating rspamd repository.', true);
+		RivoCPLog::info('Activating rspamd repository.', true);
 		$cmd = 'mkdir -p /etc/apt/keyrings ; wget -q -O- https://rspamd.com/apt-stable/gpg.key | gpg --dearmor | tee /etc/apt/keyrings/rspamd.gpg > /dev/null ; echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/rspamd.gpg] https://rspamd.com/apt-stable/ $(lsb_release -c -s) main" | tee /etc/apt/sources.list.d/rspamd.list ; echo "deb-src [arch=amd64 signed-by=/etc/apt/keyrings/rspamd.gpg] https://rspamd.com/apt-stable/ $(lsb_release -c -s) main"  | tee -a /etc/apt/sources.list.d/rspamd.list';
 		$result = $this->exec($cmd);
 		if($result === false) {
@@ -564,7 +564,7 @@ Alias /phpmyadmin /usr/share/phpmyadmin
 	}
 
 	protected function installMonit() {
-		ISPConfigLog::info('Installing Monit', true);
+		RivoCPLog::info('Installing Monit', true);
 
 		$packages = array(
 			'monit'
@@ -574,7 +574,7 @@ Alias /phpmyadmin /usr/share/phpmyadmin
 		// Stop Monit to prevent it from interfering with other services being down on purpose
 		$this->stopService('monit');
 
-		ISPConfigLog::info('Configuring Monit.', true);
+		RivoCPLog::info('Configuring Monit.', true);
 		// Set up main config
 		$conf='set daemon 60';
 		file_put_contents('/etc/monit/conf.d/config', $conf);
@@ -1021,7 +1021,7 @@ set alert ' . $monitEmail . '
 #Monit
 #}';
 			} else {
-				ISPConfigLog::warn('E-mail address for Monit alerts is invalid. Set up alerts manually in /etc/monit/conf-available/alerts', true);
+				RivoCPLog::warn('E-mail address for Monit alerts is invalid. Set up alerts manually in /etc/monit/conf-available/alerts', true);
 			};
 		}
 		file_put_contents($confAvailableDir . $service, $conf);
@@ -1030,7 +1030,7 @@ set alert ' . $monitEmail . '
 		// Configure main config with UI and admin + pass
 		$service = "webui";
 		$monitpw = '';
-		$monitpw = ISPConfigFunctions::generatePassword(12);
+		$monitpw = RivoCPFunctions::generatePassword(12);
 		$conf='set httpd port 2812 and
 	#SSL ENABLE
 	#PEMFILE /usr/local/ispconfig/interface/ssl/ispserver.pem
@@ -1052,7 +1052,7 @@ set alert ' . $monitEmail . '
 	}
 
 	protected function configureSecureShell() {
-		ISPConfigLog::info('Configuring SSHd', true);
+		RivoCPLog::info('Configuring SSHd', true);
 
 		$secureShellCustomConfig = '';
 
@@ -1060,7 +1060,7 @@ set alert ' . $monitEmail . '
 		$sshOption = RivoCP::getSecureShellPort();
 		if ($sshOption != '') {
 			if (!($sshOption > 0 && $sshOption < 65536)) {
-				ISPConfigLog::warn($sshOption . 'is not a valid option for --ssh-port. The port number must be between 1 and 65536. Ignoring option.');
+				RivoCPLog::warn($sshOption . 'is not a valid option for --ssh-port. The port number must be between 1 and 65536. Ignoring option.');
 			} else
 			$invalidOptions = array(
 				'68', // dhclient
@@ -1091,9 +1091,9 @@ set alert ' . $monitEmail . '
 				$this->sshPort = $sshOption;
 				$secureShellCustomConfig .= '
 Port ' . $sshOption;
-				ISPConfigLog::info('Configuring custom port for the SSH daemon. After install, you can login through SSH on port ' . $sshOption);
+				RivoCPLog::info('Configuring custom port for the SSH daemon. After install, you can login through SSH on port ' . $sshOption);
 			} else {
-				ISPConfigLog::warn($sshOption . ' is not a valid option for --ssh-port. These ports are not allowed as they are used for other services: ' . implode(", ", $invalidOptions) . '. Ignoring option.');
+				RivoCPLog::warn($sshOption . ' is not a valid option for --ssh-port. These ports are not allowed as they are used for other services: ' . implode(", ", $invalidOptions) . '. Ignoring option.');
 			}
 		}
 
@@ -1113,7 +1113,7 @@ PermitRootLogin ' . $sshOption;
 				);
 				$this->replaceContents('/etc/rkhunter.conf.local', $replacements);
 			} else {
-				ISPConfigLog::warn($sshOption . ' is not a valid option for --ssh-permit-root. Allowed values: ' . implode(", ", $validOptions) . '. Ignoring option.');
+				RivoCPLog::warn($sshOption . ' is not a valid option for --ssh-permit-root. Allowed values: ' . implode(", ", $validOptions) . '. Ignoring option.');
 			}
 		}
 
@@ -1128,7 +1128,7 @@ PermitRootLogin ' . $sshOption;
 				$secureShellCustomConfig .= '
 PasswordAuthentication ' . $sshOption;
 			} else {
-				ISPConfigLog::warn($sshOption . ' is not a valid option for --ssh-password-authentication. Allowed values: ' . implode(", ", $validOptions) . '. Ignoring option.');
+				RivoCPLog::warn($sshOption . ' is not a valid option for --ssh-password-authentication. Allowed values: ' . implode(", ", $validOptions) . '. Ignoring option.');
 			}
 		}
 
@@ -1155,7 +1155,7 @@ X11Forwarding no';
 	}
 
 	protected function installUnattendedUpgrades() {
-		ISPConfigLog::info('Installing UnattendedUpgrades', true);
+		RivoCPLog::info('Installing UnattendedUpgrades', true);
 
 		$packages = array(
 			'unattended-upgrades',
@@ -1245,7 +1245,7 @@ maxretry = 3';
 			return;
 		}
 
-		ISPConfigLog::info('Installing Mailman', true);
+		RivoCPLog::info('Installing Mailman', true);
 
 		$cmd = 'echo "mailman mailman/site_languages multiselect de (German), en (English)" | debconf-set-selections 2>&1' . "\n";
 		if(isset($_GET['lang']) && $_GET['lang'] === 'de') {
@@ -1263,7 +1263,7 @@ maxretry = 3';
 
 		$listpw = '';
 		if(!is_dir('/var/lib/mailman/lists/mailman')) {
-			$listpw = ISPConfigFunctions::generatePassword(12);
+			$listpw = RivoCPFunctions::generatePassword(12);
 			$cmd = 'newlist -q -e ' . escapeshellarg($host_name) . ' mailman ' . escapeshellarg('root@' . $host_name) . ' ' . escapeshellarg($listpw);
 			$result = $this->exec($cmd);
 			if($result === false) {
@@ -1331,10 +1331,10 @@ mailman-unsubscribe:  "|/var/lib/mailman/mail/mailman unsubscribe mailman"';
 	}
 
 	protected function installRoundcube($mysql_root_pw) {
-		ISPConfigLog::info('Installing roundcube.', true);
+		RivoCPLog::info('Installing roundcube.', true);
 
 		$cmd  = 'ROOT_PASS="' . $mysql_root_pw . '"' . "\n";
-		$cmd .= 'APP_DB_PASS="' . ISPConfigFunctions::generatePassword(15) . '"' . "\n";
+		$cmd .= 'APP_DB_PASS="' . RivoCPFunctions::generatePassword(15) . '"' . "\n";
 		$cmd .= 'echo "roundcube-core roundcube/dbconfig-install boolean true" | debconf-set-selections 2>&1' . "\n";
 		$cmd .= 'echo "roundcube-core roundcube/database-type select mysql" | debconf-set-selections 2>&1' . "\n";
 		$cmd .= 'echo "roundcube-core roundcube/mysql/admin-user string root" | debconf-set-selections 2>&1' . "\n";
@@ -1377,10 +1377,10 @@ mailman-unsubscribe:  "|/var/lib/mailman/mail/mailman unsubscribe mailman"';
 		if(is_string($packages)) {
 			$packages = array($packages);
 		}
-		ISPConfigLog::info('Installing packages ' . implode(', ', $packages), true);
+		RivoCPLog::info('Installing packages ' . implode(', ', $packages), true);
 		$result = parent::installPackages($packages);
 		if($result !== false) {
-			ISPConfigLog::info('Installed packages ' . implode(', ', $packages), true);
+			RivoCPLog::info('Installed packages ' . implode(', ', $packages), true);
 		} else {
 			throw new RivoCPOSException('Installing packages failed.');
 		}
@@ -1390,25 +1390,25 @@ mailman-unsubscribe:  "|/var/lib/mailman/mail/mailman unsubscribe mailman"';
 
 	public function runPerfectSetup() {
 		$log_filename = 'setup-' . date('YmdHis') . '.log';
-		ISPConfigLog::setLogFile($log_filename);
+		RivoCPLog::setLogFile($log_filename);
 
 		if(is_file('/usr/local/ispconfig/server/lib/config.inc.php')) {
-			ISPConfigLog::error('The server already has RivoCP installed. Aborting.', true);
+			RivoCPLog::error('The server already has RivoCP installed. Aborting.', true);
 			return false;
 		}
 
 		// TODO: Revert to error+abort once all supported OS versions have a stable RivoCP release
 		if(!$this->isStableSupported() && RivoCP::getRivoCPChannel() === 'stable') {
-			ISPConfigLog::info('The stable version of RivoCP does not yet support this OS. Switching to dev channel automatically. You can upgrade to stable later once a release with support for this OS is available.', true);
+			RivoCPLog::info('The stable version of RivoCP does not yet support this OS. Switching to dev channel automatically. You can upgrade to stable later once a release with support for this OS is available.', true);
 			RivoCP::setRivoCPChannel('dev');
 		}
 
 		if(RivoCP::wantsUnbound() && RivoCP::shallInstall('dns')) {
-			ISPConfigLog::error('You can only use --use-unbound together with --no-dns as RivoCP requires Bind when dns is enabled.', true);
+			RivoCPLog::error('You can only use --use-unbound together with --no-dns as RivoCP requires Bind when dns is enabled.', true);
 			return false;
 		}
 
-		ISPConfigLog::info('Checking hostname.', true);
+		RivoCPLog::info('Checking hostname.', true);
 
 		$host_name = false;
 		$cmd = 'hostname -f 2>&1';
@@ -1418,7 +1418,7 @@ mailman-unsubscribe:  "|/var/lib/mailman/mail/mailman unsubscribe mailman"';
 		} else {
 			$host_name = $check;
 		}/* elseif(trim($check) !== $host_name) {
-			ISPConfigLog::warn('Hostname mismatch: ' . $check . ' != ' . $host_name);
+			RivoCPLog::warn('Hostname mismatch: ' . $check . ' != ' . $host_name);
 		}*/
 
 		$cmd = 'hostname 2>&1';
@@ -1426,25 +1426,25 @@ mailman-unsubscribe:  "|/var/lib/mailman/mail/mailman unsubscribe mailman"';
 		if($check === false) {
 			throw new RivoCPOSException('Command ' . $cmd . ' failed.');
 		}/* elseif(trim($check) !== $short_hostname) {
-			ISPConfigLog::warn('Short hostname mismatch: ' . $check . ' != ' . $short_hostname);
+			RivoCPLog::warn('Short hostname mismatch: ' . $check . ' != ' . $short_hostname);
 		}*/
 
 		if($host_name == '') {
-			ISPConfigLog::error('Could not read the host name of your server. Please check it is correctly set.', true);
+			RivoCPLog::error('Could not read the host name of your server. Please check it is correctly set.', true);
 			throw new RivoCPOSException('Invalid host name or host name not found.');
 		} elseif(substr_count($host_name, '.') < 2) {
-			ISPConfigLog::error('The host name ' . $host_name . ' of your server is no fully qualified domain name (xyz.domain.com). Please check it is correctly set.', true);
+			RivoCPLog::error('The host name ' . $host_name . ' of your server is no fully qualified domain name (xyz.domain.com). Please check it is correctly set.', true);
 			throw new RivoCPOSException('Host name is no FQDN.');
 		}
 
 		$this->configureApt();
 		$this->updatePackageList();
 
-		ISPConfigLog::info('Updating packages', true);
+		RivoCPLog::info('Updating packages', true);
 		$cmd = $this->getUpdateCommand('update');
 		$result = $this->exec($cmd);
 		if($result !== false) {
-			ISPConfigLog::info('Updated packages', true);
+			RivoCPLog::info('Updated packages', true);
 		} else {
 			throw new RivoCPOSException('Command ' . $cmd . ' failed.');
 		}
@@ -1472,18 +1472,18 @@ mailman-unsubscribe:  "|/var/lib/mailman/mail/mailman unsubscribe mailman"';
 
 		$this->updatePackageList();
 
-		ISPConfigLog::info('Updating packages (after enabling 3rd party repos).', true);
+		RivoCPLog::info('Updating packages (after enabling 3rd party repos).', true);
 		$cmd = $this->getUpdateCommand('update');
 		$result = $this->exec($cmd);
 		if($result !== false) {
-			ISPConfigLog::info('Updated packages', true);
+			RivoCPLog::info('Updated packages', true);
 		} else {
 			throw new RivoCPOSException('Command ' . $cmd . ' failed.');
 		}
 
 		/*$hostname_changed = false;
 
-		ISPConfigLog::info('Setting hostname to ' . $host_name, true);
+		RivoCPLog::info('Setting hostname to ' . $host_name, true);
 		$dotpos = strpos($host_name, '.');
 		if($dotpos !== false) {
 			$short_hostname = substr($host_name, 0, $dotpos);
@@ -1499,13 +1499,13 @@ mailman-unsubscribe:  "|/var/lib/mailman/mail/mailman unsubscribe mailman"';
 
 		$content = file_get_contents($use_hosts_file);
 		if(preg_match('/^\s*' . preg_quote($this->ip_address, '/') . ' (.*?)$/m', $content, $matches)) {
-			ISPConfigLog::info('Hostname is currently set to ' . $matches[1]);
+			RivoCPLog::info('Hostname is currently set to ' . $matches[1]);
 			$content = str_replace($matches[0], $hosts_entry, $content);
 			if($matches[0] != $hosts_entry) {
 				$hostname_changed = true;
 			}
 		} else {
-			ISPConfigLog::info('Hostname not found in hosts file.');
+			RivoCPLog::info('Hostname not found in hosts file.');
 			$content .= "\n" . $hosts_entry;
 			$hostname_changed = true;
 		}
@@ -1513,15 +1513,15 @@ mailman-unsubscribe:  "|/var/lib/mailman/mail/mailman unsubscribe mailman"';
 
 		$content = trim(file_get_contents('/etc/hostname'));
 		if($content != $short_hostname) {
-			ISPConfigLog::info('/etc/hostname is currently set to ' . $content, true);
+			RivoCPLog::info('/etc/hostname is currently set to ' . $content, true);
 			$hostname_changed = true;
 			file_put_contents('/etc/hostname', $short_hostname);
 		}
 
-		ISPConfigLog::info('Hostname saved.', true);
+		RivoCPLog::info('Hostname saved.', true);
 
 		if($hostname_changed) {
-			ISPConfigLog::info('Rebooting server.', true);
+			RivoCPLog::info('Rebooting server.', true);
 			$ok = $this->exec('shutdown -r now >/dev/null 2>&1', array(0, 255));
 			if($ok === false) {
 				throw new RivoCPOSException('Command for server reboot failed.');
@@ -1532,7 +1532,7 @@ mailman-unsubscribe:  "|/var/lib/mailman/mail/mailman unsubscribe mailman"';
 				throw new RivoCPOSException('Timeout waiting for server to come up.');
 			}
 
-			ISPConfigLog::info('Server online again.', true);
+			RivoCPLog::info('Server online again.', true);
 		}*/
 
 		// Dash to bash change only possible until Debian 11
@@ -1545,9 +1545,9 @@ mailman-unsubscribe:  "|/var/lib/mailman/mail/mailman unsubscribe mailman"';
 			} elseif($check !== 'bash') {
 				//debconf-show dash
 
-				ISPConfigLog::info('Default shell is currently ' . $check . '.', true);
+				RivoCPLog::info('Default shell is currently ' . $check . '.', true);
 
-				ISPConfigLog::info('Setting bash as default shell.', true);
+				RivoCPLog::info('Setting bash as default shell.', true);
 				$cmd = 'echo "dash dash/sh boolean false" | debconf-set-selections && DEBIAN_FRONTEND=noninteractive dpkg-reconfigure dash 2>&1';
 				$result = $this->exec($cmd);
 				if($result === false) {
@@ -1556,7 +1556,7 @@ mailman-unsubscribe:  "|/var/lib/mailman/mail/mailman unsubscribe mailman"';
 
 				$cmd = 'readlink /bin/sh 2>&1';
 				$check = trim($this->exec($cmd));
-				ISPConfigLog::info('Default shell is now ' . $check . '.', true);
+				RivoCPLog::info('Default shell is now ' . $check . '.', true);
 			}
 		}
 
@@ -1591,28 +1591,28 @@ mailman-unsubscribe:  "|/var/lib/mailman/mail/mailman unsubscribe mailman"';
 			$cmd = 'postconf -e "inet_interfaces = loopback-only"';
 			$result = $this->exec($cmd);
 			if($result === false) {
-				ISPConfigLog::warn('Command ' . $cmd . ' failed.', true);
+				RivoCPLog::warn('Command ' . $cmd . ' failed.', true);
 			}
 		}
 
 
-		ISPConfigLog::info('Generating MySQL password.', true);
+		RivoCPLog::info('Generating MySQL password.', true);
 		// generate random password
-		$mysql_root_pw = ISPConfigFunctions::generatePassword(20);
+		$mysql_root_pw = RivoCPFunctions::generatePassword(20);
 		$queries = $this->getMySQLUserQueries($mysql_root_pw);
 
 		foreach($queries as $query) {
 			$cmd = 'mysql --defaults-file=/etc/mysql/debian.cnf -e ' . escapeshellarg($query) . ' 2>&1';
 			$result = $this->exec($cmd);
 			if($result === false) {
-				ISPConfigLog::warn('Query ' . $query . ' failed.', true);
+				RivoCPLog::warn('Query ' . $query . ' failed.', true);
 			}
 		}
 
 		$this->updateMySQLConfig($mysql_root_pw);
 
 		if(RivoCP::shallInstall('mail')) {
-			ISPConfigLog::info('Configuring postfix.', true);
+			RivoCPLog::info('Configuring postfix.', true);
 			$entries = array(
 				array(
 					'first_line' => '/^submission\s+inet/',
@@ -1673,7 +1673,7 @@ mailman-unsubscribe:  "|/var/lib/mailman/mail/mailman unsubscribe mailman"';
 			$this->uncommentLines('/etc/postfix/master.cf', $entries);
 		}
 
-		ISPConfigLog::info('Restarting postfix', true);
+		RivoCPLog::info('Restarting postfix', true);
 		$this->restartService('postfix');
 
 		$replacements = array(
@@ -1694,7 +1694,7 @@ mailman-unsubscribe:  "|/var/lib/mailman/mail/mailman unsubscribe mailman"';
 		$this->exec('systemctl daemon-reload 2>&1');
 		$this->restartService('mysql');
 
-		ISPConfigLog::info('Configuring rkhunter.', true);
+		RivoCPLog::info('Configuring rkhunter.', true);
 		$contents = 'MAIL-ON-WARNING=root
 ALLOW_SSH_ROOT_USER=unset
 SCRIPTWHITELIST=/usr/bin/lwp-request';
@@ -1704,7 +1704,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		$this->installPackages($packages);
 
 		if(RivoCP::shallInstall('mail') && !RivoCP::wantsAmavis()) {
-			ISPConfigLog::info('Stopping Rspamd.', true);
+			RivoCPLog::info('Stopping Rspamd.', true);
 			$this->stopService('rspamd');
 
 			$replacements = array(
@@ -1716,14 +1716,14 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		}
 
 		if(RivoCP::wantsUnbound()) {
-			ISPConfigLog::info('(Re)starting unbound.', true);
+			RivoCPLog::info('(Re)starting unbound.', true);
 			$this->restartService('unbound');
 		} else {
-			ISPConfigLog::info('(Re)starting Bind.', true);
+			RivoCPLog::info('(Re)starting Bind.', true);
 			$this->restartService('bind9');
 		}
 
-		ISPConfigLog::info('Disabling spamassassin daemon.', true);
+		RivoCPLog::info('Disabling spamassassin daemon.', true);
 		$this->stopService('spamassassin');
 		$this->exec('systemctl disable spamassassin 2>&1');
 
@@ -1748,13 +1748,13 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 				throw new RivoCPOSException('Command ' . $cmd . ' failed.');
 			}
 
-			ISPConfigLog::info('Checking local dns resolver.', true);
+			RivoCPLog::info('Checking local dns resolver.', true);
 			$cmd = 'nslookup denic.de | grep Server';
 			$result = $this->exec($cmd);
 			if($result === false) {
 				throw new RivoCPOSException('Command ' . $cmd . ' failed.');
 			} elseif(strpos($result, '127.0.0.1') === false && strpos($result, '127.0.0.53') === false) {
-				ISPConfigLog::warn('Unexpected resolver response: ' . $result, true);
+				RivoCPLog::warn('Unexpected resolver response: ' . $result, true);
 			}
 		} else {
 			$cmd = 'resolvconf -u 2>&1';
@@ -1836,7 +1836,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 
 		if(RivoCP::shallInstall('web') && RivoCP::$WEBSERVER === ISPC_WEBSERVER_APACHE) {
 			// Disable conflicting modules so mpm_event can be used with http2
-			ISPConfigLog::info('Disabling conflicting apache modules.', true);
+			RivoCPLog::info('Disabling conflicting apache modules.', true);
 			$modules = $this->getApacheModulesToDisable();
 			$cmd = 'a2dismod ' . implode(' ', $modules) . ' 2>&1';
 			$result = $this->exec($cmd);
@@ -1844,7 +1844,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 				// throw new RivoCPOSException('Command ' . $cmd . ' failed.');
 			}
 
-			ISPConfigLog::info('Enabling apache modules.', true);
+			RivoCPLog::info('Enabling apache modules.', true);
 			$modules = $this->getApacheModulesToEnable();
 			$cmd = 'a2enmod ' . implode(' ', $modules) . ' 2>&1';
 			$result = $this->exec($cmd);
@@ -1852,7 +1852,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 				throw new RivoCPOSException('Command ' . $cmd . ' failed.');
 			}
 
-			ISPConfigLog::info('Enabling default PHP-FPM config.', true);
+			RivoCPLog::info('Enabling default PHP-FPM config.', true);
 			$conf = 'php' . $this->getSystemPHPVersion() . '-fpm';
 			$cmd = 'a2enconf ' . $conf . ' 2>&1';
 			$result = $this->exec($cmd);
@@ -1881,7 +1881,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		}
 
 		if(RivoCP::shallInstall('web') && RivoCP::$WEBSERVER === ISPC_WEBSERVER_APACHE) {
-			ISPConfigLog::info('HTTPoxy config.', true);
+			RivoCPLog::info('HTTPoxy config.', true);
 			$httpoxy = '<IfModule mod_headers.c>' . "\n" . '    RequestHeader unset Proxy early' . "\n" . '</IfModule>';
 			file_put_contents('/etc/apache2/conf-available/httpoxy.conf', $httpoxy);
 			$cmd = 'a2enconf httpoxy 2>&1';
@@ -1894,16 +1894,16 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		}
 
 		if (RivoCP::wantsCertbot()) {
-			ISPConfigLog::info('Installing Certbot (Let\'s Encrypt).', true);
+			RivoCPLog::info('Installing Certbot (Let\'s Encrypt).', true);
 			$this->installPackages('certbot');
 		} else {
-			ISPConfigLog::info('Installing acme.sh (Let\'s Encrypt).', true);
+			RivoCPLog::info('Installing acme.sh (Let\'s Encrypt).', true);
 			$cmd = 'cd /tmp ; wget -O -  https://get.acme.sh 2>/dev/null | sh 2>/dev/null';
 			$result = $this->exec($cmd);
 			if($result === false) {
-				ISPConfigLog::warn('Installation of acme.sh (Let\'s Encrypt) failed.', true);
+				RivoCPLog::warn('Installation of acme.sh (Let\'s Encrypt) failed.', true);
 			} else {
-				ISPConfigLog::info('acme.sh (Let\'s Encrypt) installed.', true);
+				RivoCPLog::info('acme.sh (Let\'s Encrypt) installed.', true);
 			}
 		}
 
@@ -1933,7 +1933,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			// check kernel if it is virtual
 			$check = $this->getPackageVersion('linux-image-virtual');
 			if($check) {
-				ISPConfigLog::info('Installing extra quota package for virtual kernel.', true);
+				RivoCPLog::info('Installing extra quota package for virtual kernel.', true);
 				$this->installPackages('linux-image-extra-virtual');
 
 				// check kernel version from dpkg vs version running
@@ -1949,12 +1949,12 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 
 					// check if quota module is available
 					if(!$this->exec('modinfo quota_v1 quota_v2 2>&1')) {
-						ISPConfigLog::error('The running kernel version (' . $running_version . ') does not match your installed kernel modules (' . $check . '). Currently there is no quota available! Please reboot your server to load the new kernel and run the autoinstaller again or start it with --no-quota to disable quota completely.', true);
+						RivoCPLog::error('The running kernel version (' . $running_version . ') does not match your installed kernel modules (' . $check . '). Currently there is no quota available! Please reboot your server to load the new kernel and run the autoinstaller again or start it with --no-quota to disable quota completely.', true);
 						throw new RivoCPOSException('Installation aborted due to missing dependencies.');
 					}
 				}
 
-				ISPConfigLog::info('Enabling quota modules for virtual kernel.', true);
+				RivoCPLog::info('Enabling quota modules for virtual kernel.', true);
 				$cmd = 'modprobe quota_v2 quota_v1 2>&1';
 				$result = $this->exec($cmd);
 				if($result === false) {
@@ -1962,7 +1962,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 				}
 			}
 
-			ISPConfigLog::info('Adding quota to fstab.', true);
+			RivoCPLog::info('Adding quota to fstab.', true);
 			$replacements = array(
 				'/^(\S+\s+\/\s+ext\d)\s+(\S+)\s+(\d\s+\d)\s*$/m' => array(
 					'replace' => '$1 $2,usrjquota=quota.user,grpjquota=quota.group,jqfmt=vfsv0 $3',
@@ -1989,7 +1989,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			$packages = $this->getPackagesToInstall('ftp');
 			$this->installPackages($packages);
 
-			ISPConfigLog::info('Enabling TLS for pureftpd', true);
+			RivoCPLog::info('Enabling TLS for pureftpd', true);
 			if(!is_dir('/etc/pure-ftpd/conf')) {
 				mkdir('/etc/pure-ftpd/conf', 0755);
 			}
@@ -2019,7 +2019,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			$packages = $this->getPackagesToInstall('stats');
 			$this->installPackages($packages);
 
-			ISPConfigLog::info('Disabling awstats cron.', true);
+			RivoCPLog::info('Disabling awstats cron.', true);
 			$entries = array(
 				array(
 					'first_line' => '/.*/',
@@ -2083,9 +2083,9 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			}
 		}
 
-		ISPConfigLog::info('Installing RivoCP.', true);
+		RivoCPLog::info('Installing RivoCP.', true);
 
-		$ispconfig_admin_pw = ISPConfigFunctions::generatePassword(15);
+		$ispconfig_admin_pw = RivoCPFunctions::generatePassword(15);
 
 		if(!RivoCP::wantsInteractive()) {
 			$autoinstall = '[install]
@@ -2118,7 +2118,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 
 	[expert]
 	mysql_ispconfig_user=ispconfig
-	mysql_ispconfig_password=' . ISPConfigFunctions::generatePassword(15) . '
+	mysql_ispconfig_password=' . RivoCPFunctions::generatePassword(15) . '
 	join_multiserver_setup=n
 	mysql_master_hostname=
 	mysql_master_root_user=
@@ -2175,16 +2175,16 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		}
 
 		if(RivoCP::wantsInteractive()) {
-			ISPConfigLog::info('Your MySQL root password is: ' . $mysql_root_pw, true);
+			RivoCPLog::info('Your MySQL root password is: ' . $mysql_root_pw, true);
 		}
 
 		$channel = RivoCP::getRivoCPChannel();
 		$local_repo_root = realpath(dirname(APP_DIR));
 		if($channel === 'local' && $local_repo_root !== false && is_file($local_repo_root . '/install/install.php')) {
-			ISPConfigLog::info('Installing RivoCP from local monorepo checkout: ' . $local_repo_root, true);
+			RivoCPLog::info('Installing RivoCP from local monorepo checkout: ' . $local_repo_root, true);
 			$cmd = 'cd ' . escapeshellarg($local_repo_root . '/install') . ' && php -q install.php ' . $ai_argument . ' 2>&1';
 		} else {
-			$repo = getenv('ISPCONFIG_REPO') ?: 'RivoCP/rivocp';
+			$repo = getenv('RIVOCP_REPO') ?: 'RivoCP/rivocp';
 			$token = getenv('GITHUB_TOKEN') ?: '';
 			$auth_header = ($token !== '') ? ' --header=' . escapeshellarg('Authorization: Bearer ' . $token) : '';
 			$tmpdir = '/tmp/ispconfig3_install_' . bin2hex(random_bytes(8));
@@ -2228,7 +2228,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		}
 
 		if(RivoCP::shallInstall('web')) {
-			ISPConfigLog::info('Adding PHP version(s) to RivoCP.', true);
+			RivoCPLog::info('Adding PHP version(s) to RivoCP.', true);
 
 			$server_id = 0;
 			$ispc_config = RivoCPConnector::getLocalConfig();
@@ -2300,7 +2300,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		}
 
 
-		ISPConfigLog::info('Checking all services are running.', true);
+		RivoCPLog::info('Checking all services are running.', true);
 		$check_services = array(
 			'mysql',
 			'clamav-daemon',
@@ -2341,22 +2341,22 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 
 		foreach($check_services as $service) {
 			$status = $this->isServiceRunning($service);
-			ISPConfigLog::info($service . ': ' . ($status ? '<green>OK</green>' : '<lightred>FAILED</lightred>'), true);
+			RivoCPLog::info($service . ': ' . ($status ? '<green>OK</green>' : '<lightred>FAILED</lightred>'), true);
 			if(!$status) {
-				ISPConfigLog::warn($service . ' seems not to be running!', true);
+				RivoCPLog::warn($service . ' seems not to be running!', true);
 			}
 		}
 
 
-		ISPConfigLog::info('Installation ready.', true);
+		RivoCPLog::info('Installation ready.', true);
 
 		if(RivoCP::wantsMonit() && $monit_password != '') {
-			ISPConfigLog::info('Your Monit password is: ' . $monit_password, true);
+			RivoCPLog::info('Your Monit password is: ' . $monit_password, true);
 		}
 		if(RivoCP::shallInstall('web') && !RivoCP::wantsInteractive()) {
-			ISPConfigLog::info('Your RivoCP admin password is: ' . $ispconfig_admin_pw, true);
+			RivoCPLog::info('Your RivoCP admin password is: ' . $ispconfig_admin_pw, true);
 		}
-		ISPConfigLog::info('Your MySQL root password is: ' . $mysql_root_pw, true);
+		RivoCPLog::info('Your MySQL root password is: ' . $mysql_root_pw, true);
 
 		return true;
 	}

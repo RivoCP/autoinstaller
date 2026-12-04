@@ -14,11 +14,11 @@ const INSTALL_SCRIPT = (repo: string, branch: string): string => `#!/usr/bin/env
 #   curl -sSL https://get.rivocp.com | sh -s -- --role=ftp
 set -eu
 
-export ISPCONFIG_REPO="${repo}"
+export RIVOCP_REPO="${repo}"
 TMP_SCRIPT="$(mktemp /tmp/rivocp-ai.XXXXXX.sh)"
 trap 'rm -f "$TMP_SCRIPT"' EXIT INT TERM
 
-curl -fsSL "https://raw.githubusercontent.com/${repo}/${branch}/autoinstaller/ispc3-ai.sh" -o "$TMP_SCRIPT"
+curl -fsSL "https://raw.githubusercontent.com/${repo}/${branch}/rivocp-ai.sh" -o "$TMP_SCRIPT"
 chmod 700 "$TMP_SCRIPT"
 exec sh "$TMP_SCRIPT" "$@"
 `;
@@ -26,7 +26,7 @@ exec sh "$TMP_SCRIPT" "$@"
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    const repo = env.GITHUB_REPO || 'RivoCP/rivocp';
+    const repo = env.GITHUB_REPO || 'RivoCP/autoinstaller';
     const branch = env.DEFAULT_BRANCH || 'main';
 
     if (url.pathname === '/health') {

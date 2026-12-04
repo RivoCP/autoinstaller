@@ -8,7 +8,7 @@ class RivoCPUbuntu2604OS extends RivoCPUbuntu2404OS {
 
 	protected function configureApt() {
 		// enable contrib and non-free
-		ISPConfigLog::info('Configuring apt repositories.', true);
+		RivoCPLog::info('Configuring apt repositories.', true);
 
 		if($this->getOSArchitecture() == 'arm64') {
 			$contents = '# updated by RivoCP auto installer
@@ -61,7 +61,7 @@ Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
 	}
 
 	protected function setDefaultPHP() {
-		ISPConfigLog::info('Setting default system PHP version.', true);
+		RivoCPLog::info('Setting default system PHP version.', true);
 		$cmd = 'update-alternatives --set php /usr/bin/php' . $this->getSystemPHPVersion();
 		$result = $this->exec($cmd);
 		if($result === false) {
@@ -82,7 +82,7 @@ Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
 	}
 
 	protected function addSuryRepo() {
-		ISPConfigLog::info('Activating sury php repository.', true);
+		RivoCPLog::info('Activating sury php repository.', true);
 
 		// The legacy PPA (ppa:ondrej/php) is no longer available for Ubuntu 26.04.
 		// Use the unified packages.sury.org repository instead.
@@ -97,12 +97,12 @@ Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
 
 	protected function addRspamdRepo() {
 		// Rspamd is available in Ubuntu 26.04 official repositories, no external repo needed
-		ISPConfigLog::info('Using Rspamd from Ubuntu repositories.', true);
+		RivoCPLog::info('Using Rspamd from Ubuntu repositories.', true);
 	}
 
 	protected function addGoAccessRepo() {
 		// GoAccess is available in Ubuntu 26.04 official repositories, no external repo needed
-		ISPConfigLog::info('Using GoAccess from Ubuntu repositories.', true);
+		RivoCPLog::info('Using GoAccess from Ubuntu repositories.', true);
 	}
 
 	protected function getSystemPHPVersion() {

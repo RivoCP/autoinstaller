@@ -12,7 +12,7 @@ class RivoCPException extends Exception {
 }
 
 class RivoCPClassException extends RivoCPException {}
-class ISPConfigLogException extends RivoCPException {}
+class RivoCPLogException extends RivoCPException {}
 class RivoCPModuleException extends RivoCPException {}
 class RivoCPDatabaseException extends RivoCPException {}
 class RivoCPOSException extends RivoCPException {}

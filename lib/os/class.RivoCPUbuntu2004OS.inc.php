@@ -7,7 +7,7 @@
 class RivoCPUbuntu2004OS extends RivoCPUbuntuOS {
 	protected function configureApt() {
 		// enable contrib and non-free
-		ISPConfigLog::info('Configuring apt repositories.', true);
+		RivoCPLog::info('Configuring apt repositories.', true);
 
 		if($this->getOSArchitecture() == 'arm64') {
 			$contents = '# created by RivoCP auto installer
@@ -82,7 +82,7 @@ deb http://security.ubuntu.com/ubuntu focal-security multiverse
 	}
 
 	protected function addSuryRepo() {
-		ISPConfigLog::info('Activating sury php repository.', true);
+		RivoCPLog::info('Activating sury php repository.', true);
 
 		$cmd = 'add-apt-repository -y ppa:ondrej/php';
 		$result = $this->exec($cmd);

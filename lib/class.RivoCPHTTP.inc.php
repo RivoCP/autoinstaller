@@ -5,10 +5,10 @@
  *
  * @author croydon
  */
-class ISPConfigHTTP {
+class RivoCPHTTP {
 	private static $options = array(
 		'follow_redirects' => false,
-		'user_agent' => 'RivoCP (ISPConfigHTTP/1.0)',
+		'user_agent' => 'RivoCP (RivoCPHTTP/1.0)',
 		'force_ipv4' => false,
 		'use_tls_1_2' => true,
 		'legacy_http' => false,
@@ -22,7 +22,7 @@ class ISPConfigHTTP {
 	 * @param string $method GET|POST|PUT|DELETE
 	 * @param array $add_headers
 	 * @param mixed $send_data
-	 * @return boolean|ISPConfigHTTPResponse
+	 * @return boolean|RivoCPHTTPResponse
 	 */
 	private static function _read($url, $method = 'GET', $add_headers = array(), $send_data = null) {
 		if(self::getOption('follow_redirects') === true) {
@@ -40,7 +40,7 @@ class ISPConfigHTTP {
 		
 		$context = stream_context_create();
 		
-		ISPConfigLog::debug('Calling url ' . $url . ' with ' . $method . ' and send data ' . ($send_data ? json_encode($send_data) : '<none>'));
+		RivoCPLog::debug('Calling url ' . $url . ' with ' . $method . ' and send data ' . ($send_data ? json_encode($send_data) : '<none>'));
 		
 		if($method === 'GET' || $method === 'DELETE') {
 			if(is_array($send_data) && !empty($send_data)) {
@@ -60,7 +60,7 @@ class ISPConfigHTTP {
 			$ipv4 = dns_get_record($url_info['host'], DNS_A);
 			if($ipv4 && isset($ipv4[0]['ip'])) {
 				$use_connection = $ipv4[0]['ip'];
-				ISPConfigLog::debug('Force IPv4 ' . $url_info['host'] . ' -> ' . $use_connection);
+				RivoCPLog::debug('Force IPv4 ' . $url_info['host'] . ' -> ' . $use_connection);
 			}
 		}
 		
@@ -215,16 +215,16 @@ class ISPConfigHTTP {
 			if($store_in) {
 				fclose($outfp);
 			}
-			ISPConfigLog::debug('Got code 301 ' . $url . ' -> ' . $headers['location']);
+			RivoCPLog::debug('Got code 301 ' . $url . ' -> ' . $headers['location']);
 			return self::_read($headers['location'], 'GET', $add_headers);
 		}
 		
 		if($store_in) {
 			fclose($outfp);
 
-			return new ISPConfigHTTPResponse($headers['http_code'], $headers, $store_in);
+			return new RivoCPHTTPResponse($headers['http_code'], $headers, $store_in);
 		} else {
-			return new ISPConfigHTTPResponse($headers['http_code'], $headers, $response);
+			return new RivoCPHTTPResponse($headers['http_code'], $headers, $response);
 		}
 	}
 	
@@ -261,7 +261,7 @@ class ISPConfigHTTP {
 	 * @param string  $url         the url to call
 	 * @param array    $add_headers additional headers to send
 	 * @param string $store_in store result in file instead of response object
-	 * @return ISPConfigHTTPResponse
+	 * @return RivoCPHTTPResponse
 	 */
 	public static function get($url, $add_headers = null, $store_in = null) {
 		if(self::getOption('follow_redirects') === true) {
@@ -286,7 +286,7 @@ class ISPConfigHTTP {
 	 * @param string  $data        the post data to send
 	 * @param array    $add_headers additional headers to send
 	 * @param string $store_in store result in file instead of response object
-	 * @return ISPConfigHTTPResponse
+	 * @return RivoCPHTTPResponse
 	 */
 	public static function post($url, $data, $add_headers = null, $store_in = null) {
 		if(self::getOption('follow_redirects') === true) {
@@ -311,7 +311,7 @@ class ISPConfigHTTP {
 	 * @param string  $data        the post data to send
 	 * @param array    $add_headers additional headers to send
 	 * @param string $store_in store result in file instead of response object
-	 * @return ISPConfigHTTPResponse
+	 * @return RivoCPHTTPResponse
 	 */
 	public static function request($method, $url, $data = null, $add_headers = null, $store_in = null) {
 		if(self::getOption('follow_redirects') === true) {

@@ -8,7 +8,7 @@ class RivoCPUbuntu2204OS extends RivoCPUbuntu2004OS {
 
 	protected function configureApt() {
 		// enable contrib and non-free
-		ISPConfigLog::info('Configuring apt repositories.', true);
+		RivoCPLog::info('Configuring apt repositories.', true);
 
 		if($this->getOSArchitecture() == 'arm64') {
 			$contents = '# created by RivoCP auto installer
@@ -69,7 +69,7 @@ deb http://security.ubuntu.com/ubuntu jammy-security multiverse
 	}
 
 	protected function installMailman($host_name) {
-		ISPConfigLog::info('RivoCP does not yet support mailman3 and mailman2 is no longer available since Ubuntu 22.04.', true);
+		RivoCPLog::info('RivoCP does not yet support mailman3 and mailman2 is no longer available since Ubuntu 22.04.', true);
 		return;
 	}
 

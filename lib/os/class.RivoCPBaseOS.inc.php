@@ -4,7 +4,7 @@
  *
  * @author croydon
  */
-class ISPConfigBaseOS {
+class RivoCPBaseOS {
 	private $ispc_config = false;
 
 	private static $os_data = null;
@@ -16,7 +16,7 @@ class ISPConfigBaseOS {
 	public static function getOSVersion() {
 		if(self::$os_data === null) {
 			if(file_exists('/etc/os-release')) {
-				$os = ISPConfigFunctions::ini_read('/etc/os-release');
+				$os = RivoCPFunctions::ini_read('/etc/os-release');
 				if(!isset($os['ID']) && isset($os['NAME'])) {
 					$os['ID'] = strtolower(preg_replace('/^(\S*)\s*.*?$/', '$1', $os['NAME']));
 				}
@@ -82,7 +82,7 @@ class ISPConfigBaseOS {
 	}
 
 	/**
-	 * @return ISPConfigBaseOS
+	 * @return RivoCPBaseOS
 	 * @throws Exception
 	 */
 	public static function getOSInstance() {
@@ -109,7 +109,7 @@ class ISPConfigBaseOS {
 			$return_var = 0;
 			$output = array();
 			exec($cmd, $output, $return_var);
-			ISPConfigLog::debug('CMD: ' . $cmd . ' returned code ' . $return_var);
+			RivoCPLog::debug('CMD: ' . $cmd . ' returned code ' . $return_var);
 			if($return_var === 0 || (!empty($returncodes_ok) && is_array($returncodes_ok) && in_array($return_var, $returncodes_ok, true))) {
 				$result = implode("\n", $output);
 			} elseif(is_array($retry_codes) && !empty($retry_codes) && !in_array($return_var, $retry_codes)) {
@@ -126,7 +126,7 @@ class ISPConfigBaseOS {
 		while($result === false && $tries > 0) {
 			$return_var = 0;
 			passthru($cmd, $return_var);
-			ISPConfigLog::debug('CMD: ' . $cmd . ' returned code ' . $return_var);
+			RivoCPLog::debug('CMD: ' . $cmd . ' returned code ' . $return_var);
 			if($return_var === 0 || (!empty($returncodes_ok) && is_array($returncodes_ok) && in_array($return_var, $returncodes_ok, true))) {
 				$result = true;
 			} elseif(is_array($retry_codes) && !empty($retry_codes) && !in_array($return_var, $retry_codes)) {

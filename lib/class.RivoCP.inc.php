@@ -108,13 +108,13 @@ class RivoCP {
 		} elseif(file_exists($class_dir . '/class.' . strtolower($class_name) . '.inc.php')) {
 			$use_file = $class_dir . '/class.' . strtolower($class_name) . '.inc.php';
 		} elseif(preg_match('/^RivoCP\w+Exception$/', $class_name)) {
-			$use_file = LIB_DIR . '/exceptions/class.ISPConfigException.inc.php';
+			$use_file = LIB_DIR . '/exceptions/class.RivoCPException.inc.php';
 		} else {
 			throw new RivoCPClassException('No class file for ' . $class_name . ' found.');
 		}
 
-		if($class_name != 'ISPConfigLog') {
-			ISPConfigLog::debug('Trying to autoload class file "' . $use_file . '" for class "' . $class_name . '"');
+		if($class_name != 'RivoCPLog') {
+			RivoCPLog::debug('Trying to autoload class file "' . $use_file . '" for class "' . $class_name . '"');
 		}
 
 		if(!file_exists($use_file)) {
@@ -329,7 +329,7 @@ RivoCP Autoinstaller
 {FW}*
 
 
-Usage: ispc3-ai.sh [<argument>] [...]
+Usage: rivocp-ai.sh [<argument>] [...]
 
 This script automatically installs all needed packages for an RivoCP setup using the guidelines from the "Perfect Server Setup" howtos on www.howtoforge.com.
 
@@ -338,8 +338,8 @@ Possible arguments are:
 	--debug			->Enable verbose logging (logs each command with the exit code).
 	--channel		->Choose the channel to use for RivoCP: --channel=<local|stable|dev>
 					->"local" installs directly from this monorepo checkout (default when running from autoinstaller/)
-					->"stable" is the latest GitHub Release (with SHA-256 verification) from ISPCONFIG_REPO (default: RivoCP/rivocp)
-					->"dev" is the latest main branch from GitHub (ISPCONFIG_REPO)
+					->"stable" is the latest GitHub Release (with SHA-256 verification) from RIVOCP_REPO (default: RivoCP/rivocp)
+					->"dev" is the latest main branch from GitHub (RIVOCP_REPO)
 	--lang			->Use language for RivoCP installation. Specify with --lang=en|de (only en (English) and de (German) supported currently).
 	--interactive	->Don\'t install RivoCP in non-interactive mode.
 					->This is needed if you want to use expert mode, e.g. to install a slave server that shall be integrated into an existing multiserver setup.
@@ -381,7 +381,7 @@ Possible arguments are:
 					->Prevent the autoinstaller to ask for confirmation before continuing to reconfigure the server.
 ';
 
-		ISPConfigLog::print($message);
+		RivoCPLog::print($message);
 		exit;
 	}
 
@@ -439,17 +439,17 @@ Possible arguments are:
 		}
 
 		if(isset($_GET['debug']) && $_GET['debug']) {
-			ISPConfigLog::setLogPriority(ISPConfigLog::PRIO_DEBUG);
+			RivoCPLog::setLogPriority(RivoCPLog::PRIO_DEBUG);
 		}
 
 		// get operating system
 		try {
-			$os = ISPConfigBaseOS::getOSVersion();
+			$os = RivoCPBaseOS::getOSVersion();
 
-			ISPConfigLog::info('Starting perfect server setup for ' . $os['NAME'], true);
-			$installer = ISPConfigBaseOS::getOSInstance();
+			RivoCPLog::info('Starting perfect server setup for ' . $os['NAME'], true);
+			$installer = RivoCPBaseOS::getOSInstance();
 			$installer->runPerfectSetup();
-			ISPConfigLog::info('<lightred>Warning:</lightred> Please delete the log files in ' . LOG_DIR . '/setup-* once you don\'t need them anymore because they contain your passwords!', true);
+			RivoCPLog::info('<lightred>Warning:</lightred> Please delete the log files in ' . LOG_DIR . '/setup-* once you don\'t need them anymore because they contain your passwords!', true);
 		} catch(Exception $ex) {
 			throw $ex;
 		}

@@ -5,7 +5,7 @@
  *
  * @author croydon
  */
-class ISPConfigFunctions {
+class RivoCPFunctions {
 		
 	/**
 	 * @param string $value
@@ -182,18 +182,18 @@ class ISPConfigFunctions {
 	 * @return string|false
 	 */
 	public static function url_get_contents($url) {
-		ISPConfigHTTP::setOption('follow_redirects', true);
+		RivoCPHTTP::setOption('follow_redirects', true);
 		
 		// Try IPv4 first to avoid issues with non-routable IPv6 addresses
-		ISPConfigHTTP::setOption('force_ipv4', true);
-		$response = ISPConfigHTTP::get($url);
+		RivoCPHTTP::setOption('force_ipv4', true);
+		$response = RivoCPHTTP::get($url);
 		if($response && $response->getHTTPCode() == 200) {
 			return $response->getResponse();
 		}
 		
 		// Fall back to default (IPv6) for IPv6-only systems
-		ISPConfigHTTP::setOption('force_ipv4', false);
-		$response = ISPConfigHTTP::get($url);
+		RivoCPHTTP::setOption('force_ipv4', false);
+		$response = RivoCPHTTP::get($url);
 		if($response && $response->getHTTPCode() == 200) {
 			return $response->getResponse();
 		}
