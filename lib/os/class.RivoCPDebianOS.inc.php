@@ -2040,15 +2040,17 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			$packages = $this->getPackagesToInstall('stats');
 			$this->installPackages($packages);
 
-			RivoCPLog::info('Disabling awstats cron.', true);
-			$entries = array(
-				array(
-					'first_line' => '/.*/',
-					'last_line' => '/####nomatch###/',
-					'search' => '/.*/'
-				)
-			);
-			$this->commentLines('/etc/cron.d/awstats', $entries);
+			if(is_file('/etc/cron.d/awstats')) {
+				RivoCPLog::info('Disabling awstats cron.', true);
+				$entries = array(
+					array(
+						'first_line' => '/.*/',
+						'last_line' => '/####nomatch###/',
+						'search' => '/.*/'
+					)
+				);
+				$this->commentLines('/etc/cron.d/awstats', $entries);
+			}
 
 			if($this->shallCompileJailkit()) {
 				$cmd = 'cd /tmp ; ( wget -O jailkit-2.23.tar.gz "https://olivier.sessink.nl/jailkit/jailkit-2.23.tar.gz" > /dev/null 2>&1 && tar xzf jailkit-2.23.tar.gz 2>&1 ) && ( cd jailkit-2.23 ; echo 5 > debian/compat ; ./debian/rules binary 2>&1 ) && ( cd /tmp ; dpkg -i jailkit_2.23-1_*.deb 2>&1 ; rm -rf jailkit-2.23* )';
