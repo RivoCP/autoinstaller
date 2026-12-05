@@ -1380,22 +1380,24 @@ mailman-unsubscribe:  "|/var/lib/mailman/mail/mailman unsubscribe mailman"';
 			return '';
 		}
 
-		// Full package list goes to the setup logfile; terminal shows a crisp 1-line summary
+		// Full package list goes to the setup logfile; terminal shows an animated 1-line Braille spinner
 		RivoCPLog::info('Installing packages: ' . implode(', ', $packages), false);
 		if($count <= 4) {
 			$summary = implode(', ', $packages);
 		} else {
 			$summary = implode(', ', array_slice($packages, 0, 4)) . ' <darkgrey>(+' . ($count - 4) . ' more)</darkgrey>';
 		}
-		print PXBashColor::getString("  <lightcyan><bold>→</bold></lightcyan> <white>Installing " . $count . ' ' . ($count === 1 ? 'package' : 'packages') . ":</white> " . $summary . "\n");
-
-		$t0 = microtime(true);
-		$result = parent::installPackages($packages);
-		$elapsed = number_format(microtime(true) - $t0, 1);
+		$noun = ($count === 1 ? 'package' : 'packages');
+		$cmd = $this->getInstallCommand($packages);
+		$result = $this->execWithSpinner(
+			$cmd,
+			'<white>Installing ' . $count . ' ' . $noun . ':</white> ' . $summary,
+			'Installed ' . $count . ' ' . $noun,
+			3
+		);
 
 		if($result !== false) {
-			RivoCPLog::info('Installed ' . $count . ' packages in ' . $elapsed . 's', false);
-			print PXBashColor::getString("  <lightgreen><bold>✓</bold></lightgreen> <lightgreen>Installed " . $count . ' ' . ($count === 1 ? 'package' : 'packages') . "</lightgreen> <darkgrey>(" . $elapsed . "s)</darkgrey>\n");
+			RivoCPLog::info('Installed ' . $count . ' ' . $noun, false);
 		} else {
 			throw new RivoCPOSException('Installing packages failed (' . implode(', ', array_slice($packages, 0, 6)) . ').');
 		}

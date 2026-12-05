@@ -121,6 +121,87 @@ class RivoCPBaseOS {
 		return $result;
 	}
 
+	/**
+	 * Executes a shell command asynchronously via proc_open while displaying a live
+	 * Braille spinner and elapsed seconds in the terminal (clean non-TTY fallback).
+	 */
+	public function execWithSpinner($cmd, $label, $doneLabel = null, $tries = 1) {
+		$isTty = function_exists('stream_isatty') && @stream_isatty(STDOUT);
+		$frames = array('⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏');
+		$t0 = microtime(true);
+
+		if(!$isTty) {
+			print PXBashColor::getString("  <lightcyan><bold>→</bold></lightcyan> " . $label . "\n");
+			$res = $this->exec($cmd, null, $tries);
+			$elapsed = number_format(microtime(true) - $t0, 1);
+			if($res !== false) {
+				print PXBashColor::getString("  <lightgreen><bold>✓</bold></lightgreen> <lightgreen>" . ($doneLabel ?: $label) . "</lightgreen> <darkgrey>(" . $elapsed . "s)</darkgrey>\n");
+			}
+			return $res;
+		}
+
+		$result = false;
+		$frameIdx = 0;
+		while($result === false && $tries > 0) {
+			$descriptors = array(
+				0 => array('pipe', 'r'),
+				1 => array('pipe', 'w'),
+				2 => array('pipe', 'w'),
+			);
+			$proc = @proc_open($cmd, $descriptors, $pipes);
+			if(!is_resource($proc)) {
+				return $this->exec($cmd, null, $tries);
+			}
+			fclose($pipes[0]);
+			stream_set_blocking($pipes[1], false);
+			stream_set_blocking($pipes[2], false);
+
+			$stdout = '';
+			$stderr = '';
+			while(true) {
+				$status = proc_get_status($proc);
+				$stdout .= (string) stream_get_contents($pipes[1]);
+				$stderr .= (string) stream_get_contents($pipes[2]);
+				$elapsedSec = intval(floor(microtime(true) - $t0));
+				$f = $frames[$frameIdx % count($frames)];
+				$frameIdx++;
+				print "\r\033[2K" . PXBashColor::getString("  <lightcyan><bold>" . $f . "</bold></lightcyan> " . $label . " <darkgrey>(" . $elapsedSec . "s)</darkgrey>");
+				if(function_exists('flush')) {
+					@flush();
+				}
+				if(!$status['running']) {
+					break;
+				}
+				usleep(120000);
+			}
+
+			$stdout .= (string) stream_get_contents($pipes[1]);
+			$stderr .= (string) stream_get_contents($pipes[2]);
+			fclose($pipes[1]);
+			fclose($pipes[2]);
+			$rc = proc_close($proc);
+			if(isset($status['exitcode']) && $status['exitcode'] !== -1) {
+				$rc = $status['exitcode'];
+			}
+			RivoCPLog::debug('CMD: ' . $cmd . ' returned code ' . $rc);
+
+			if($rc === 0) {
+				$result = rtrim($stdout);
+				break;
+			}
+			$tries--;
+		}
+
+		$elapsed = number_format(microtime(true) - $t0, 1);
+		if($result !== false) {
+			print "\r\033[2K" . PXBashColor::getString("  <lightgreen><bold>✓</bold></lightgreen> <lightgreen>" . ($doneLabel ?: $label) . "</lightgreen> <darkgrey>(" . $elapsed . "s)</darkgrey>\n");
+		} else {
+			print "\r\033[2K" . PXBashColor::getString("  <lightred><bold>✗</bold></lightred> <lightred>" . $label . " (failed after " . $elapsed . "s)</lightred>\n");
+		}
+
+		return $result;
+	}
+
 	public function passthru($cmd, $returncodes_ok = array(), $tries = 1, $retry_codes = null) {
 		$result = false;
 		while($result === false && $tries > 0) {
