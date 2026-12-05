@@ -163,17 +163,39 @@ class RivoCPLog {
 		fclose($fp);
 		
 		if($output === true) {
-			$pre = '[' . self::PRIORITY_TEXT[$priority] . ']';
+			$clean = trim(PXBashColor::getCleanString($message));
+			$rendered = $message;
+
 			if($priority === self::PRIO_ERROR) {
-				$pre = '<red>' . $pre . '</red>';
+				$pre = '  <lightred><bold>✗</bold></lightred>';
+				$rendered = '<lightred>' . $message . '</lightred>';
 			} elseif($priority === self::PRIO_WARN) {
-				$pre = '<lightred>' . $pre . '</lightred>';
+				$pre = '  <lightyellow><bold>⚠</bold></lightyellow>';
+				$rendered = '<lightyellow>' . $message . '</lightyellow>';
+			} elseif($priority === self::PRIO_DEBUG) {
+				$pre = '  <darkgrey>·</darkgrey>';
+				$rendered = '<darkgrey>' . $message . '</darkgrey>';
+			} elseif(preg_match('/\b(updated|ready|complete|completed|installed|configured|done|ok|password is:)\b/i', $clean)) {
+				$pre = '  <lightgreen><bold>✓</bold></lightgreen>';
+				if(stripos($clean, 'password is:') !== false) {
+					$rendered = '<lightyellow><bold>' . $message . '</bold></lightyellow>';
+				} elseif(strpos($message, '<') === false) {
+					$rendered = '<lightgreen>' . $message . '</lightgreen>';
+				}
+			} elseif(preg_match('/^(starting|installing|configuring|updating|setting|adding|bootstrapping|checking|applying|enabling|creating|activating|downloading)\b/i', $clean)) {
+				$pre = '  <lightcyan><bold>→</bold></lightcyan>';
+				if(strpos($message, '<') === false) {
+					$rendered = '<white>' . $message . '</white>';
+				}
+			} else {
+				$pre = '  <cyan>•</cyan>';
 			}
+
 			$add_message = '';
 			if($priority >= self::PRIO_WARN) {
-				 $add_message .= ' <em>(' . $caller['file'] . ':' . $caller['line'] . ')</em>';
+				 $add_message .= ' <darkgrey>(' . $caller['file'] . ':' . $caller['line'] . ')</darkgrey>';
 			}
-			print PXBashColor::getString($pre . ' ' . $message . $add_message . "\n");
+			print PXBashColor::getString($pre . ' ' . $rendered . $add_message . "\n");
 		}
 	}
 	

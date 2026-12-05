@@ -446,14 +446,55 @@ Possible arguments are:
 			exit;
 		}
 
+		$osInfo = null;
+		$osArch = php_uname('m');
+		try {
+			$osInfo = RivoCPBaseOS::getOSVersion();
+			$osArch = RivoCPBaseOS::getOSArchitecture();
+		} catch(Exception $e) {
+			// Will be reported cleanly right below during setup
+		}
+		$hostDisplay = gethostname() ?: 'localhost';
+		$webLabel = match(self::$WEBSERVER) {
+			ISPC_WEBSERVER_HYBRID => '<lightgreen>Hybrid (NGINX HTTP/3 -> Apache2)</lightgreen>',
+			ISPC_WEBSERVER_NGINX => '<lightgreen>NGINX</lightgreen>',
+			ISPC_WEBSERVER_APACHE => '<lightgreen>Apache2</lightgreen>',
+			default => '<darkgrey>Disabled</darkgrey>',
+		};
+		$phpList = is_array(self::wantsPHP()) ? implode(', ', self::wantsPHP()) : (string) self::wantsPHP();
+		$sslClient = self::wantsCertbot() ? 'Certbot' : 'acme.sh (EC-256)';
+		$mailStack = self::shallInstall('mail')
+			? '<lightgreen>Postfix + Dovecot + ' . (self::wantsAmavis() ? 'Amavis' : 'Rspamd') . '</lightgreen>'
+			: '<darkgrey>Disabled</darkgrey>';
+		$dnsStack = self::shallInstall('dns')
+			? '<lightgreen>BIND9</lightgreen>'
+			: (self::shallInstall('local-dns') ? '<lightyellow>Local Resolver (' . (self::wantsUnbound() ? 'Unbound' : 'BIND9') . ')</lightyellow>' : '<darkgrey>Disabled</darkgrey>');
+
+		print PXBashColor::getString("<lightcyan><bold>┌─ System & Installation Overview</bold></lightcyan>\n");
+		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>OS / Arch </white> : <lightgreen>" . ($osInfo ? $osInfo['NAME'] : 'Unknown') . " (" . $osArch . ")</lightgreen>\n");
+		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Hostname  </white> : <white><bold>" . $hostDisplay . "</bold></white>  <darkgrey>(Channel: " . self::getRivoCPChannel() . ")</darkgrey>\n");
+		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Webserver </white> : " . $webLabel . "\n");
+		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Panel v2  </white> : " . (self::wantsPanelV2() ? '<lightgreen>Laravel + Filament 5 (/usr/local/ispconfig/panel)</lightgreen>' : '<darkgrey>Disabled</darkgrey>') . "\n");
+		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Daemon    </white> : <lightmagenta><bold>" . strtoupper(self::getDaemonMode()) . (self::wantsGoAgent() ? ' (rivocpd)' : '') . "</bold></lightmagenta>\n");
+		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>PHP-FPM   </white> : <lightyellow>" . $phpList . "</lightyellow>\n");
+		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Mail Stack</white> : " . $mailStack . "\n");
+		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>DNS Stack </white> : " . $dnsStack . "\n");
+		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>SSL / ACME</white> : <lightgreen>" . $sslClient . "</lightgreen>\n");
+		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Extras    </white> : "
+			. "FTP=" . (self::shallInstall('ftp') ? '<lightgreen>yes</lightgreen>' : '<darkgrey>no</darkgrey>') . " | "
+			. "UFW=" . (self::shallInstall('firewall') ? '<lightgreen>yes</lightgreen>' : '<darkgrey>no</darkgrey>') . " | "
+			. "phpMyAdmin=" . (self::shallInstall('pma') ? '<lightgreen>yes</lightgreen>' : '<darkgrey>no</darkgrey>') . " | "
+			. "Roundcube=" . ((self::shallInstall('mail') && self::shallInstall('roundcube')) || self::wantsRoundcube() ? '<lightgreen>yes</lightgreen>' : '<darkgrey>no</darkgrey>') . "\n");
+		print PXBashColor::getString("<darkgrey>└─ Ready to configure server</darkgrey>\n\n");
+
 		if(!isset($_GET['i-know-what-i-am-doing']) || !$_GET['i-know-what-i-am-doing']) {
-			print PXBashColor::getString('<lightred>WARNING!</lightred> This script will reconfigure your entire server!') . "\n";
-			print 'It should be run on a freshly installed server and all current configuration that you have done will most likely be lost!' . "\n";
-			$ok = RivoCP::ask('Type \'yes\' if you really want to continue');
+			print PXBashColor::getString("  <lightyellow><bold>⚠ WARNING:</bold></lightyellow> <white>This will reconfigure this server (intended for fresh OS installs).</white>\n");
+			$ok = RivoCP::ask(PXBashColor::getString("  <lightcyan>Type 'yes' to continue</lightcyan>"));
 			if($ok !== 'yes') {
-				print PXBashColor::getString('<lightred>ABORTED</lightred>') . "\n";
+				print PXBashColor::getString("  <lightred><bold>✗ ABORTED</bold></lightred>\n");
 				exit;
 			}
+			print "\n";
 		}
 
 		if(isset($_GET['debug']) && $_GET['debug']) {
@@ -464,10 +505,12 @@ Possible arguments are:
 		try {
 			$os = RivoCPBaseOS::getOSVersion();
 
+			print PXBashColor::getString("<lightcyan><bold>┌─ Running Perfect Server Setup (" . $os['NAME'] . ")</bold></lightcyan>\n");
 			RivoCPLog::info('Starting perfect server setup for ' . $os['NAME'], true);
 			$installer = RivoCPBaseOS::getOSInstance();
 			$installer->runPerfectSetup();
-			RivoCPLog::info('<lightred>Warning:</lightred> Please delete the log files in ' . LOG_DIR . '/setup-* once you don\'t need them anymore because they contain your passwords!', true);
+			print PXBashColor::getString("<lightgreen><bold>└─ Setup finished</bold></lightgreen>\n\n");
+			RivoCPLog::warn('Please delete the log files in ' . LOG_DIR . '/setup-* once you don\'t need them anymore because they contain your passwords!', true);
 		} catch(Exception $ex) {
 			throw $ex;
 		}

@@ -37,7 +37,7 @@ printf "%s║   Panel v2 (Filament 5) • Go rivocpd Agent • Multi-Server    �
 printf "%s╚══════════════════════════════════════════════════════════════╝%s\n\n" "$C_CYAN$C_BOLD" "$C_RESET"
 
 # 1. Pre-flight system checks
-printf "%s┌─ Pre-Flight System Checks%s\n" "$C_BOLD" "$C_RESET"
+printf "%s┌─ Pre-Flight System Checks%s\n" "$C_CYAN$C_BOLD" "$C_RESET"
 
 if [ "$(id -u)" -ne 0 ]; then
 	fail "This installer must be run as root (use sudo or login as root)."
@@ -78,8 +78,13 @@ esac
 printf "%s└─ Pre-flight complete%s\n\n" "$C_DIM" "$C_RESET"
 
 # 2. Ensure required bootstrap packages (curl, ca-certificates, tar, php-cli)
-printf "%s┌─ Bootstrapping Dependencies%s\n" "$C_BOLD" "$C_RESET"
+printf "%s┌─ Bootstrapping Dependencies%s\n" "$C_CYAN$C_BOLD" "$C_RESET"
 export DEBIAN_FRONTEND=noninteractive
+export NEEDRESTART_MODE=a
+export NEEDRESTART_SUSPEND=1
+
+mkdir -p /root/rivocp-install-log
+BOOTSTRAP_LOG="/root/rivocp-install-log/bootstrap.log"
 
 MISSING_PKGS=""
 command -v curl >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS curl"
@@ -89,10 +94,11 @@ command -v php  >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS php-cli php-mbstr
 [ -f /etc/ssl/certs/ca-certificates.crt ] || MISSING_PKGS="$MISSING_PKGS ca-certificates"
 
 if [ -n "$MISSING_PKGS" ]; then
-	info "Installing bootstrap packages:${MISSING_PKGS}"
-	apt-get update -qq
+	info "Installing bootstrap packages:${MISSING_PKGS} (log: ${BOOTSTRAP_LOG})"
+	apt-get update -qq >>"$BOOTSTRAP_LOG" 2>&1
 	# shellcheck disable=SC2086
-	apt-get install -y -qq $MISSING_PKGS
+	apt-get install -y -qq -o Dpkg::Use-Pty=0 $MISSING_PKGS >>"$BOOTSTRAP_LOG" 2>&1 \
+		|| fail "Bootstrap package install failed. Check ${BOOTSTRAP_LOG}"
 fi
 
 PHP_BIN="$(command -v php || true)"
@@ -101,11 +107,12 @@ ok "PHP CLI ready: $($PHP_BIN -r 'echo PHP_VERSION;')"
 printf "%s└─ Dependencies ready%s\n\n" "$C_DIM" "$C_RESET"
 
 # 3. Resolve autoinstaller source directory (local checkout or GitHub download)
+printf "%s┌─ Preparing AutoInstaller%s\n" "$C_CYAN$C_BOLD" "$C_RESET"
 INSTALL_DIR=""
 TMPDIR=""
 if [ -f "$SCRIPT_DIR/rivocp.ai.php" ]; then
 	INSTALL_DIR="$SCRIPT_DIR"
-	info "Using local AutoInstaller checkout: ${INSTALL_DIR}"
+	ok "Using local AutoInstaller checkout: ${INSTALL_DIR}"
 else
 	TMPDIR="$(mktemp -d /tmp/rivocp-ai.XXXXXXXXXX)"
 	chmod 0700 "$TMPDIR"
@@ -122,8 +129,9 @@ else
 	tar -C "$TMPDIR/src" --strip-components=1 -xzf "$TMPDIR/repo.tar.gz"
 	rm -f "$TMPDIR/repo.tar.gz"
 	INSTALL_DIR="$TMPDIR/src"
-	ok "Downloaded AutoInstaller to temporary workspace"
+	ok "AutoInstaller ready"
 fi
+printf "%s└─ Launching setup%s\n\n" "$C_DIM" "$C_RESET"
 
 # 4. Translate RivoCP multi-server --role=<role> shortcut into autoinstaller flags
 ROLE_ARGS=()
