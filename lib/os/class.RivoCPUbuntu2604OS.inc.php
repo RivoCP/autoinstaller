@@ -42,11 +42,6 @@ Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
 		file_put_contents('/etc/apt/sources.list.d/ubuntu.sources', $contents);
 	}
 
-	// TODO: Remove this override once a stable RivoCP release supports Ubuntu 26.04
-	protected function isStableSupported() {
-		return false;
-	}
-
 	protected function getInitialPackages() {
 		$packages = parent::getInitialPackages();
 
