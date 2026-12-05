@@ -1212,6 +1212,7 @@ X11Forwarding no';
 
 	protected function getFail2BanJail() {
 		$jk_jail = '';
+		RivoCPLog::phase(4, 6, 'FTP, Firewall, IDS & Webmail');
 		if(RivoCP::shallInstall('ftp')) {
 			$jk_jail .= '[pure-ftpd]
 enabled = true
@@ -1374,12 +1375,30 @@ mailman-unsubscribe:  "|/var/lib/mailman/mail/mailman unsubscribe mailman"';
 		if(is_string($packages)) {
 			$packages = array($packages);
 		}
-		RivoCPLog::info('Installing packages ' . implode(', ', $packages), true);
-		$result = parent::installPackages($packages);
-		if($result !== false) {
-			RivoCPLog::info('Installed packages ' . implode(', ', $packages), true);
+		$packages = array_values(array_filter(array_map('trim', $packages)));
+		$count = count($packages);
+		if($count === 0) {
+			return '';
+		}
+
+		// Full package list goes to the setup logfile; terminal shows a crisp 1-line summary
+		RivoCPLog::info('Installing packages: ' . implode(', ', $packages), false);
+		if($count <= 4) {
+			$summary = implode(', ', $packages);
 		} else {
-			throw new RivoCPOSException('Installing packages failed.');
+			$summary = implode(', ', array_slice($packages, 0, 4)) . ' <darkgrey>(+' . ($count - 4) . ' more)</darkgrey>';
+		}
+		print PXBashColor::getString("  <lightcyan><bold>→</bold></lightcyan> <white>Installing " . $count . ' ' . ($count === 1 ? 'package' : 'packages') . ":</white> " . $summary . "\n");
+
+		$t0 = microtime(true);
+		$result = parent::installPackages($packages);
+		$elapsed = number_format(microtime(true) - $t0, 1);
+
+		if($result !== false) {
+			RivoCPLog::info('Installed ' . $count . ' packages in ' . $elapsed . 's', false);
+			print PXBashColor::getString("  <lightgreen><bold>✓</bold></lightgreen> <lightgreen>Installed " . $count . ' ' . ($count === 1 ? 'package' : 'packages') . "</lightgreen> <darkgrey>(" . $elapsed . "s)</darkgrey>\n");
+		} else {
+			throw new RivoCPOSException('Installing packages failed (' . implode(', ', array_slice($packages, 0, 6)) . ').');
 		}
 
 		return $result;
@@ -1405,6 +1424,7 @@ mailman-unsubscribe:  "|/var/lib/mailman/mail/mailman unsubscribe mailman"';
 			return false;
 		}
 
+		RivoCPLog::phase(1, 6, 'Base System & Repositories');
 		RivoCPLog::info('Checking hostname.', true);
 
 		$host_name = false;
@@ -1564,6 +1584,7 @@ mailman-unsubscribe:  "|/var/lib/mailman/mail/mailman unsubscribe mailman"';
 			throw new RivoCPOSException('Command ' . $cmd . ' failed.');
 		}
 
+		RivoCPLog::phase(2, 6, 'Database, Mail & DNS Stack');
 		$packages = $this->getPackagesToInstall('first');
 		$this->installPackages($packages);
 
@@ -1761,6 +1782,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			}
 		}
 
+		RivoCPLog::phase(3, 6, 'Webserver, PHP-FPM & SSL');
 		if(RivoCP::shallInstall('web')) {
 			$this->stopService('apache2');
 			$this->stopService('nginx');
@@ -1975,6 +1997,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			}
 		}
 
+		RivoCPLog::phase(4, 6, 'FTP, Firewall, IDS & Webmail');
 		if(RivoCP::shallInstall('ftp')) {
 			$cmd = 'echo "pure-ftpd-common pure-ftpd/standalone-or-inetd select standalone" | debconf-set-selections 2>&1' . "\n";
 			$cmd .= 'echo "pure-ftpd-common pure-ftpd/virtualchroot boolean true" | debconf-set-selections 2>&1';
@@ -2095,6 +2118,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			}
 		}
 
+		RivoCPLog::phase(5, 6, 'RivoCP Core, Panel v2, Go Agent & Monitoring');
 		RivoCPLog::info('Installing RivoCP.', true);
 
 		$ispconfig_admin_pw = RivoCPFunctions::generatePassword(15);
@@ -2348,6 +2372,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			$this->installBeszel($host_name);
 		}
 
+		RivoCPLog::phase(6, 6, 'Service Health Check & Summary');
 		RivoCPLog::info('Checking all services are running.', true);
 		$check_services = array(
 			'mysql',
@@ -2383,6 +2408,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		} elseif(RivoCP::getIDSMode() === 'fail2ban') {
 			$check_services[] = 'fail2ban';
 		}
+		RivoCPLog::phase(4, 6, 'FTP, Firewall, IDS & Webmail');
 		if(RivoCP::shallInstall('ftp')) {
 			$check_services[] = 'pureftpd';
 		}
@@ -2410,15 +2436,24 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		}
 
 
-		RivoCPLog::info('Installation ready.', true);
+		print PXBashColor::getString("\n<lightgreen><bold>╔══════════════════════════════════════════════════════════════╗</bold></lightgreen>\n");
+		print PXBashColor::getString("<lightgreen><bold>║                 RivoCP Installation Complete                 ║</bold></lightgreen>\n");
+		print PXBashColor::getString("<lightgreen><bold>╚══════════════════════════════════════════════════════════════╝</bold></lightgreen>\n");
 
-		if(RivoCP::wantsMonit() && $monit_password != '') {
-			RivoCPLog::info('Your Monit password is: ' . $monit_password, true);
-		}
 		if(RivoCP::shallInstall('web') && !RivoCP::wantsInteractive()) {
+			RivoCPLog::info('Panel URL          : https://' . $host_name . ':8080', true);
 			RivoCPLog::info('Your RivoCP admin password is: ' . $ispconfig_admin_pw, true);
 		}
 		RivoCPLog::info('Your MySQL root password is: ' . $mysql_root_pw, true);
+		if(RivoCP::getWebmailClient() !== 'none') {
+			RivoCPLog::info('Webmail URL        : https://' . $host_name . '/webmail (' . RivoCP::getWebmailClient() . ')', true);
+		}
+		if(RivoCP::wantsBeszel()) {
+			RivoCPLog::info('Beszel Monitoring  : http://' . $host_name . ':8090', true);
+		}
+		if(RivoCP::wantsMonit() && $monit_password != '') {
+			RivoCPLog::info('Your Monit password is: ' . $monit_password, true);
+		}
 
 		return true;
 	}

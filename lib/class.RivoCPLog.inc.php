@@ -238,4 +238,12 @@ class RivoCPLog {
 	public static function error($message, $output = false) {
 		self::log($message, RivoCPLog::PRIO_ERROR, $output);
 	}
+
+	/**
+	 * Prints a clean, colorized phase divider to structure long installation runs.
+	 */
+	public static function phase($step, $total, $title) {
+		self::log('=== [' . $step . '/' . $total . '] ' . $title . ' ===', RivoCPLog::PRIO_INFO, false);
+		print PXBashColor::getString("\n<lightcyan><bold>┌─ [" . $step . '/' . $total . '] ' . $title . "</bold></lightcyan>\n");
+	}
 }
