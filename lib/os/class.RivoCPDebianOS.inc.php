@@ -1212,7 +1212,6 @@ X11Forwarding no';
 
 	protected function getFail2BanJail() {
 		$jk_jail = '';
-		RivoCPLog::phase(4, 6, 'FTP, Firewall, IDS & Webmail');
 		if(RivoCP::shallInstall('ftp')) {
 			$jk_jail .= '[pure-ftpd]
 enabled = true
@@ -2408,7 +2407,6 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		} elseif(RivoCP::getIDSMode() === 'fail2ban') {
 			$check_services[] = 'fail2ban';
 		}
-		RivoCPLog::phase(4, 6, 'FTP, Firewall, IDS & Webmail');
 		if(RivoCP::shallInstall('ftp')) {
 			$check_services[] = 'pureftpd';
 		}
