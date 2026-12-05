@@ -87,10 +87,11 @@ mkdir -p /root/rivocp-install-log
 BOOTSTRAP_LOG="/root/rivocp-install-log/bootstrap.log"
 
 MISSING_PKGS=""
-command -v curl >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS curl"
-command -v wget >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS wget"
-command -v tar  >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS tar"
-command -v php  >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS php-cli php-mbstring php-xml php-curl dialog"
+command -v curl   >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS curl"
+command -v wget   >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS wget"
+command -v tar    >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS tar"
+command -v dialog >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS dialog"
+command -v php    >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS php-cli php-mbstring php-xml php-curl"
 [ -f /etc/ssl/certs/ca-certificates.crt ] || MISSING_PKGS="$MISSING_PKGS ca-certificates"
 
 if [ -n "$MISSING_PKGS" ]; then
@@ -133,36 +134,152 @@ else
 fi
 printf "%s└─ Launching setup%s\n\n" "$C_DIM" "$C_RESET"
 
-# 4. Translate RivoCP multi-server --role=<role> shortcut into autoinstaller flags
+# 4. Interactive TUI Selection Wizard when launched without CLI flags
 ROLE_ARGS=()
 FORWARD_ARGS=()
-for arg in "$@"; do
-	case "$arg" in
-		--role=master)
-			ROLE_ARGS+=(--no-mail --no-dns --no-local-dns --no-ftp --no-roundcube --no-quota)
-			;;
-		--role=web)
-			ROLE_ARGS+=(--no-mail --no-dns --no-local-dns --no-roundcube)
-			;;
-		--role=ftp)
-			ROLE_ARGS+=(--no-web --no-mail --no-dns --no-local-dns --no-roundcube --no-pma --no-panel)
-			;;
-		--role=db)
-			ROLE_ARGS+=(--no-web --no-mail --no-dns --no-local-dns --no-ftp --no-roundcube --no-quota --no-panel)
-			;;
-		--role=mail)
-			ROLE_ARGS+=(--no-web --no-dns --no-local-dns --no-ftp --no-pma --no-quota --no-panel)
-			;;
-		--role=dns)
-			ROLE_ARGS+=(--no-web --no-mail --no-ftp --no-roundcube --no-pma --no-quota --no-panel)
-			;;
-		--role=all)
-			;;
-		*)
-			FORWARD_ARGS+=("$arg")
-			;;
+
+run_tui_wizard() {
+	local TUI_BIN=""
+	if command -v dialog >/dev/null 2>&1; then
+		TUI_BIN="dialog"
+	elif command -v whiptail >/dev/null 2>&1; then
+		TUI_BIN="whiptail"
+	else
+		warn "Neither dialog nor whiptail available; continuing with default all-in-one setup."
+		FORWARD_ARGS+=(--use-hybrid --daemon=go --ids=crowdsec --use-php=8.3,8.4 --lang=de)
+		return 0
+	fi
+
+	local ROLE
+	ROLE=$("$TUI_BIN" --backtitle "RivoCP AutoInstaller — Interactive Setup" \
+		--title "1/6 Server-Rolle wählen" \
+		--menu "Welche Rolle soll dieser Server im RivoCP-Cluster übernehmen?" 16 74 7 \
+		"all"    "All-in-One Server (Panel v2 + Web + Mail + DNS + DB + FTP)" \
+		"master" "Control Panel v2 + Master DB (kein Mail/DNS/FTP)" \
+		"web"    "Webserver Node (Web + PHP-FPM + FTP)" \
+		"mail"   "Mailserver Node (Postfix + Dovecot + Rspamd)" \
+		"dns"    "DNS Node (BIND9 + DNSSEC)" \
+		"db"     "Datenbank Node (MariaDB / PostgreSQL)" \
+		"ftp"    "FTP / Storage Node (Pure-FTPd FTPS)" \
+		3>&1 1>&2 2>&3 < /dev/tty) || fail "Installation vom Benutzer abgebrochen."
+
+	local WEB_MODE="none"
+	if [ "$ROLE" = "all" ] || [ "$ROLE" = "master" ] || [ "$ROLE" = "web" ]; then
+		WEB_MODE=$("$TUI_BIN" --backtitle "RivoCP AutoInstaller — Interactive Setup" \
+			--title "2/6 Webserver-Architektur" \
+			--menu "Welcher Webserver soll eingerichtet werden?" 13 74 3 \
+			"hybrid" "Hybrid: NGINX HTTP/2+3 QUIC -> Apache2 Backend (Empfohlen)" \
+			"nginx"  "NGINX nativ + PHP-FPM" \
+			"apache" "Apache2 nativ + PHP-FPM" \
+			3>&1 1>&2 2>&3 < /dev/tty) || fail "Installation vom Benutzer abgebrochen."
+	fi
+
+	local DAEMON_MODE
+	DAEMON_MODE=$("$TUI_BIN" --backtitle "RivoCP AutoInstaller — Interactive Setup" \
+		--title "3/6 Provisioning-Daemon" \
+		--menu "Welcher Node-Daemon soll verwendet werden?" 13 74 3 \
+		"go"   "Go Agent (rivocpd — Zero-Dependency, Realtime, Empfohlen)" \
+		"both" "Go Agent + klassischer PHP-Daemon parallel" \
+		"php"  "Nur klassischer PHP-Daemon" \
+		3>&1 1>&2 2>&3 < /dev/tty) || fail "Installation vom Benutzer abgebrochen."
+
+	local IDS_MODE
+	IDS_MODE=$("$TUI_BIN" --backtitle "RivoCP AutoInstaller — Interactive Setup" \
+		--title "4/6 Intrusion Prevention (IDS/IPS)" \
+		--menu "Welches Intrusion-Prevention-System soll installiert werden?" 13 74 3 \
+		"crowdsec" "CrowdSec + nftables Firewall Bouncer (Empfohlen)" \
+		"fail2ban" "Fail2Ban (Legacy)" \
+		"none"     "Kein IDS/IPS installieren" \
+		3>&1 1>&2 2>&3 < /dev/tty) || fail "Installation vom Benutzer abgebrochen."
+
+	local PHP_VERS="8.3,8.4"
+	if [ "$WEB_MODE" != "none" ]; then
+		local PHP_SEL
+		PHP_SEL=$("$TUI_BIN" --backtitle "RivoCP AutoInstaller — Interactive Setup" \
+			--title "5/6 PHP-FPM Versionen (Leertaste = Auswahl)" \
+			--checklist "Welche PHP-Versionen sollen installiert werden?" 15 68 6 \
+			"8.5" "PHP 8.5 (Aktuellste Version)" OFF \
+			"8.4" "PHP 8.4 (Empfohlen / LTS-Standard)" ON \
+			"8.3" "PHP 8.3 (Empfohlen / Stabil)" ON \
+			"8.2" "PHP 8.2 (Kompatibilität)" OFF \
+			"8.1" "PHP 8.1 (Legacy)" OFF \
+			3>&1 1>&2 2>&3 < /dev/tty) || fail "Installation vom Benutzer abgebrochen."
+		PHP_VERS="$(echo "$PHP_SEL" | tr -d '"' | tr ' ' ',')"
+		[ -n "$PHP_VERS" ] || PHP_VERS="8.3,8.4"
+	fi
+
+	local EXTRAS
+	EXTRAS=$("$TUI_BIN" --backtitle "RivoCP AutoInstaller — Interactive Setup" \
+		--title "6/6 Komponenten & Extras (Leertaste = Auswahl)" \
+		--checklist "Zusätzliche Module auswählen:" 17 74 8 \
+		"panel"     "RivoCP Panel v2 (Laravel + Filament 5)" ON \
+		"firewall"  "UFW Firewall verwalten" ON \
+		"pma"       "phpMyAdmin installieren" ON \
+		"roundcube" "Roundcube Webmail installieren" ON \
+		"ftp"       "Pure-FTPd (FTPS TLS=2)" ON \
+		"jailkit"   "Jailkit SSH-Chroot" ON \
+		"quota"     "Dateisystem-Quota aktivieren" OFF \
+		"monit"     "Monit Service-Überwachung" OFF \
+		3>&1 1>&2 2>&3 < /dev/tty) || fail "Installation vom Benutzer abgebrochen."
+
+	clear 2>/dev/null || true
+
+	# Translate wizard selections into CLI flags
+	case "$ROLE" in
+		master) ROLE_ARGS+=(--no-mail --no-dns --no-local-dns --no-ftp --no-roundcube --no-quota) ;;
+		web)    ROLE_ARGS+=(--no-mail --no-dns --no-local-dns --no-roundcube) ;;
+		ftp)    ROLE_ARGS+=(--no-web --no-mail --no-dns --no-local-dns --no-roundcube --no-pma --no-panel) ;;
+		db)     ROLE_ARGS+=(--no-web --no-mail --no-dns --no-local-dns --no-ftp --no-roundcube --no-quota --no-panel) ;;
+		mail)   ROLE_ARGS+=(--no-web --no-dns --no-local-dns --no-ftp --no-pma --no-quota --no-panel) ;;
+		dns)    ROLE_ARGS+=(--no-web --no-mail --no-ftp --no-roundcube --no-pma --no-quota --no-panel) ;;
 	esac
-done
+
+	[ "$WEB_MODE" = "hybrid" ] && FORWARD_ARGS+=(--use-hybrid)
+	[ "$WEB_MODE" = "nginx" ]  && FORWARD_ARGS+=(--use-nginx)
+	[ "$WEB_MODE" != "none" ]  && FORWARD_ARGS+=("--use-php=${PHP_VERS}")
+	FORWARD_ARGS+=("--daemon=${DAEMON_MODE}" "--ids=${IDS_MODE}" "--lang=de")
+
+	echo "$EXTRAS" | grep -q '"panel"'     || FORWARD_ARGS+=(--no-panel)
+	echo "$EXTRAS" | grep -q '"firewall"'  || FORWARD_ARGS+=(--no-firewall)
+	echo "$EXTRAS" | grep -q '"pma"'       || FORWARD_ARGS+=(--no-pma)
+	echo "$EXTRAS" | grep -q '"roundcube"' || FORWARD_ARGS+=(--no-roundcube)
+	echo "$EXTRAS" | grep -q '"ftp"'       || FORWARD_ARGS+=(--no-ftp)
+	echo "$EXTRAS" | grep -q '"jailkit"'   || FORWARD_ARGS+=(--no-jailkit)
+	echo "$EXTRAS" | grep -q '"quota"'     || FORWARD_ARGS+=(--no-quota)
+	echo "$EXTRAS" | grep -q '"monit"'     && FORWARD_ARGS+=(--monit)
+}
+
+if [ $# -eq 0 ] && { [ -t 0 ] || [ -r /dev/tty ]; }; then
+	run_tui_wizard
+else
+	for arg in "$@"; do
+		case "$arg" in
+			--role=master)
+				ROLE_ARGS+=(--no-mail --no-dns --no-local-dns --no-ftp --no-roundcube --no-quota)
+				;;
+			--role=web)
+				ROLE_ARGS+=(--no-mail --no-dns --no-local-dns --no-roundcube)
+				;;
+			--role=ftp)
+				ROLE_ARGS+=(--no-web --no-mail --no-dns --no-local-dns --no-roundcube --no-pma --no-panel)
+				;;
+			--role=db)
+				ROLE_ARGS+=(--no-web --no-mail --no-dns --no-local-dns --no-ftp --no-roundcube --no-quota --no-panel)
+				;;
+			--role=mail)
+				ROLE_ARGS+=(--no-web --no-dns --no-local-dns --no-ftp --no-pma --no-quota --no-panel)
+				;;
+			--role=dns)
+				ROLE_ARGS+=(--no-web --no-mail --no-ftp --no-roundcube --no-pma --no-quota --no-panel)
+				;;
+			--role=all)
+				;;
+			*)
+				FORWARD_ARGS+=("$arg")
+				;;
+		esac
+	done
+fi
 
 # 5. Launch PHP installer with safe TTY handling
 if [ -t 0 ]; then

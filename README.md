@@ -23,19 +23,18 @@ Dedicated bare-metal and VM installer for **[RivoCP](https://github.com/RivoCP/r
 ## 🚀 Quick Start
 
 ```bash
-# Direct one-liner (Debian 11–13 / Ubuntu 22.04–26.04 LTS)
-curl -fsSL https://raw.githubusercontent.com/RivoCP/autoinstaller/main/rivocp-ai.sh | bash -s -- \
-  --role=all --use-hybrid --daemon=go --use-php=8.3,8.4 --lang=de --i-know-what-i-am-doing
+# Interactive TUI Wizard (launches automatically when started without flags)
+curl -fsSL https://raw.githubusercontent.com/RivoCP/autoinstaller/main/rivocp-ai.sh | bash
 
-# Or clone & run locally
-git clone https://github.com/RivoCP/autoinstaller.git /opt/rivocp-autoinstaller
-cd /opt/rivocp-autoinstaller
-./rivocp-ai.sh --role=all --use-hybrid --daemon=go --use-php=8.3,8.4
+# Unattended one-liner (Debian 11–13 / Ubuntu 22.04–26.04 LTS)
+curl -fsSL https://raw.githubusercontent.com/RivoCP/autoinstaller/main/rivocp-ai.sh | bash -s -- \
+  --role=all --use-hybrid --daemon=go --ids=crowdsec --use-php=8.3,8.4 --lang=de --i-know-what-i-am-doing
 ```
 
 ### Modern Options
 - `--daemon=go|php|both` — Node daemon selection (default: `go` → [`RivoCP/agent`](https://github.com/RivoCP/agent) `rivocpd` + hardened systemd unit)
-- `--use-hybrid` — NGINX HTTP/2+3 QUIC frontend reverse proxy → Apache2 backend
+- `--ids=crowdsec|fail2ban|none` — Intrusion Prevention (default: `crowdsec` + `crowdsec-firewall-bouncer-nftables`)
+- `--use-hybrid` — NGINX HTTP/2+3 QUIC frontend reverse proxy → Apache2 backend (`127.0.0.1:8088`)
 - `--use-nginx` — Native NGINX + PHP-FPM
 - `--use-php=8.3,8.4` — Multi-PHP-FPM versions (default: `8.3,8.4`; available: `7.4`–`8.5` or `system`)
 - `--no-panel` — Skip installing the Laravel / Filament 5 Panel v2 (`/usr/local/ispconfig/panel`)

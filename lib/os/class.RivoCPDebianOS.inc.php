@@ -2046,24 +2046,31 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			}
 		}
 
-		$packages = array(
-			'fail2ban'
-		);
+		$packages = array();
+		if(RivoCP::getIDSMode() === 'fail2ban') {
+			$packages[] = 'fail2ban';
+		}
 		if(RivoCP::shallInstall('firewall')) {
 			$packages[] = 'ufw';
 		}
 
-		$this->installPackages($packages);
+		if(!empty($packages)) {
+			$this->installPackages($packages);
+		}
 
-		$jk_jail = $this->getFail2BanJail();
-		file_put_contents('/etc/fail2ban/jail.local', $jk_jail);
-		unset($jk_jail);
+		if(RivoCP::getIDSMode() === 'fail2ban') {
+			$jk_jail = $this->getFail2BanJail();
+			file_put_contents('/etc/fail2ban/jail.local', $jk_jail);
+			unset($jk_jail);
 
-		$this->restartService('fail2ban');
-		
-		// Fail2Ban is disabled by default on Ubuntu 22.04 and newer. Enabling it on any OS does not hurt.
-		$cmd = 'systemctl enable fail2ban >/dev/null 2>&1';
-		$this->exec($cmd); // ignore if this fails
+			$this->restartService('fail2ban');
+
+			// Fail2Ban is disabled by default on Ubuntu 22.04 and newer. Enabling it on any OS does not hurt.
+			$cmd = 'systemctl enable fail2ban >/dev/null 2>&1';
+			$this->exec($cmd); // ignore if this fails
+		} elseif(RivoCP::getIDSMode() === 'crowdsec') {
+			$this->installCrowdSec();
+		}
 
 		$this->fixDbconfigCommon();
 
@@ -2086,6 +2093,9 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			if(RivoCP::$WEBSERVER === ISPC_WEBSERVER_APACHE) {
 				$this->restartService('apache2');
 			} elseif(RivoCP::$WEBSERVER === ISPC_WEBSERVER_HYBRID) {
+				// Bind Apache2 strictly to 127.0.0.1:8088 so NGINX owns public :80/:443 without port conflict
+				file_put_contents('/etc/apache2/ports.conf', "# Managed by RivoCP Hybrid Mode\nListen 127.0.0.1:8088\n");
+				$this->exec('a2dissite 000-default >/dev/null 2>&1 || true');
 				$this->restartService('apache2');
 				$this->restartService('nginx');
 			} else {
@@ -2138,8 +2148,8 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 	configure_jailkit=' . (RivoCP::shallInstall('jailkit') ? 'y' : 'n') . '
 	configure_ftp=' . (RivoCP::shallInstall('ftp') ? 'y' : 'n') . '
 	configure_dns=' . (RivoCP::shallInstall('dns') ? 'y' : 'n') . '
-	configure_apache=' . (RivoCP::shallInstall('web') && RivoCP::$WEBSERVER === ISPC_WEBSERVER_APACHE ? 'y' : 'n') . '
-	configure_nginx=' . (RivoCP::shallInstall('web') && RivoCP::$WEBSERVER === ISPC_WEBSERVER_NGINX ? 'y' : 'n') . '
+	configure_apache=' . (RivoCP::shallInstall('web') && in_array(RivoCP::$WEBSERVER, array(ISPC_WEBSERVER_APACHE, ISPC_WEBSERVER_HYBRID), true) ? 'y' : 'n') . '
+	configure_nginx=' . (RivoCP::shallInstall('web') && in_array(RivoCP::$WEBSERVER, array(ISPC_WEBSERVER_NGINX, ISPC_WEBSERVER_HYBRID), true) ? 'y' : 'n') . '
 	configure_firewall=' . (RivoCP::shallInstall('firewall') ? 'y' : 'n') . '
 	configure_webserver=' . (RivoCP::shallInstall('web') ? 'y' : 'n') . '
 	install_ispconfig_web_interface=' . (RivoCP::shallInstall('web') ? 'y' : 'n') . '
@@ -2256,6 +2266,12 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			unlink($autoinstall_file);
 		}
 
+		if(!is_file('/usr/local/ispconfig/server/lib/config.inc.php')) {
+			$tail = is_string($result) ? implode("\n", array_slice(explode("\n", trim($result)), -25)) : '(no output)';
+			RivoCPLog::error("RivoCP install.php did not create /usr/local/ispconfig/server/lib/config.inc.php.\nLast installer output:\n" . $tail, true);
+			throw new RivoCPOSException('RivoCP core install.php did not complete cleanly. Check log above.');
+		}
+
 		if(RivoCP::shallInstall('web')) {
 			RivoCPLog::info('Adding PHP version(s) to RivoCP.', true);
 
@@ -2366,6 +2382,11 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		if(RivoCP::wantsGoAgent()) {
 			$check_services[] = 'rivocpd';
 		}
+		if(RivoCP::getIDSMode() === 'crowdsec') {
+			$check_services[] = 'crowdsec';
+		} elseif(RivoCP::getIDSMode() === 'fail2ban') {
+			$check_services[] = 'fail2ban';
+		}
 		if(RivoCP::shallInstall('ftp')) {
 			$check_services[] = 'pureftpd';
 		}
@@ -2404,6 +2425,39 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		RivoCPLog::info('Your MySQL root password is: ' . $mysql_root_pw, true);
 
 		return true;
+	}
+
+	/**
+	 * Install CrowdSec IDS + nftables firewall bouncer and register collections for active services.
+	 */
+	protected function installCrowdSec() {
+		RivoCPLog::info('Installing CrowdSec IDS & nftables firewall bouncer.', true);
+		$repoCmd = 'curl -fsSL https://install.crowdsec.net | bash >/dev/null 2>&1';
+		$this->exec($repoCmd);
+
+		if($this->installPackages(array('crowdsec', 'crowdsec-firewall-bouncer-nftables')) === false) {
+			RivoCPLog::warn('CrowdSec package install failed (apt repo may not support this OS yet). Skipping CrowdSec.', true);
+			return;
+		}
+
+		$collections = array('crowdsecurity/linux', 'crowdsecurity/sshd');
+		if(RivoCP::shallInstall('web')) {
+			if(in_array(RivoCP::$WEBSERVER, array(ISPC_WEBSERVER_NGINX, ISPC_WEBSERVER_HYBRID), true)) {
+				$collections[] = 'crowdsecurity/nginx';
+			}
+			if(in_array(RivoCP::$WEBSERVER, array(ISPC_WEBSERVER_APACHE, ISPC_WEBSERVER_HYBRID), true)) {
+				$collections[] = 'crowdsecurity/apache2';
+			}
+		}
+		if(RivoCP::shallInstall('mail')) {
+			$collections[] = 'crowdsecurity/postfix';
+			$collections[] = 'crowdsecurity/dovecot';
+		}
+
+		$this->exec('cscli collections install ' . implode(' ', array_map('escapeshellarg', $collections)) . ' >/dev/null 2>&1 || true');
+		$this->exec('systemctl enable --now crowdsec >/dev/null 2>&1 || true');
+		$this->exec('systemctl enable --now crowdsec-firewall-bouncer >/dev/null 2>&1 || true');
+		RivoCPLog::info('CrowdSec IDS & firewall bouncer configured.', true);
 	}
 
 	/**

@@ -14,6 +14,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Cleaner, Full-Color Terminal UX (`rivocp-ai.sh`, `class.RivoCPLog.inc.php`, `class.RivoCP.inc.php`):** Silenced noisy `apt-get`/`needrestart` bootstrap output into `/root/rivocp-install-log/bootstrap.log`, added a structured colorized `Installation Plan` summary tree, and upgraded `RivoCPLog` with color-coded `✓` (green), `→` (cyan/white), `⚠` (yellow), and `✗` (red) status output.
 
 ### Added
+- **Interactive TUI Setup Wizard, CrowdSec Default IDS & Hybrid Mode Fixes (`rivocp-ai.sh`, `class.RivoCP.inc.php`, `class.RivoCPDebianOS.inc.php`):**
+  - Launched automatically when running `rivocp-ai.sh` without CLI flags (`dialog`/`whiptail` 6-step wizard for Server Role, Webserver mode, Go/PHP Daemon, CrowdSec/Fail2Ban IDS, PHP-FPM versions, and extra components).
+  - Replaced legacy Fail2Ban default with **CrowdSec + `crowdsec-firewall-bouncer-nftables`** (`--ids=crowdsec|fail2ban|none`, default `crowdsec`) with automatic collection registration (`linux`, `sshd`, `nginx`/`apache2`, `postfix`, `dovecot`).
+  - Fixed `--use-hybrid` (`configure_apache=y`, `configure_nginx=y`, Apache bound to `127.0.0.1:8088` so NGINX owns `:80`/`:443`) and added clear error output when `install.php` fails to produce `config.inc.php`.
 - **Modern Bare-Metal Installer Overhaul (`rivocp-ai.sh`, `class.RivoCP.inc.php`, `class.RivoCPDebianOS.inc.php`):**
   - Rewrote `rivocp-ai.sh` in Bash (`set -euo pipefail`) with modern box-header UI, pre-flight root/OS/arch/RAM/disk/FQDN checks, automatic bootstrap dependency installation, safe TTY detection, and separate `RIVOCP_AI_REPO` / `RIVOCP_CORE_REPO` / `RIVOCP_AGENT_REPO` variables.
   - Integrated automatic **Go Agent (`rivocpd`)** installation (`--daemon=go|php|both`, default `go`) downloading prebuilt static `linux/amd64` or `linux/arm64` binaries from `RivoCP/agent` (with automatic `go build` fallback) + hardened `/etc/systemd/system/rivocpd.service` & `/etc/rivocpd/config.json`.

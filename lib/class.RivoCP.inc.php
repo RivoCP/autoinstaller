@@ -229,6 +229,13 @@ class RivoCP {
 		return self::shallInstall('web') && self::shallInstall('panel');
 	}
 
+	public static function getIDSMode() {
+		if(isset($_GET['ids']) && in_array($_GET['ids'], array('crowdsec', 'fail2ban', 'none'), true)) {
+			return $_GET['ids'];
+		}
+		return 'crowdsec';
+	}
+
 	public static function wantsRoundcube() {
 		if(isset($_GET['roundcube']) && $_GET['roundcube']) {
 			return true;
@@ -359,6 +366,7 @@ Possible arguments are:
 	--use-nginx		->Use NGINX webserver instead of Apache2.
 	--use-hybrid	->Use Hybrid mode (NGINX HTTP/2+3 QUIC frontend reverse proxy -> Apache2 backend).
 	--daemon		->Select node provisioning daemon: --daemon=<go|php|both> (default: go -> RivoCP/agent rivocpd).
+	--ids			->Select intrusion prevention system: --ids=<crowdsec|fail2ban|none> (default: crowdsec).
 	--no-panel		->Skip installing the modern Laravel/Filament 5 RivoCP Panel v2 (/usr/local/ispconfig/panel).
 	--use-amavis	->Use Amavis instead of Rspamd for mail filtering.
 	--use-unbound	->Use unbound instead of bind9 for local resolving. Only allowed if --no-dns is set.
@@ -410,7 +418,7 @@ Possible arguments are:
 
 		$valid_args = array(
 			'help', 'debug', 'interactive',
-			'use-nginx', 'use-hybrid', 'daemon', 'use-amavis', 'use-php', 'use-unbound', 'use-ftp-ports', 'use-certbot',
+			'use-nginx', 'use-hybrid', 'daemon', 'ids', 'use-amavis', 'use-php', 'use-unbound', 'use-ftp-ports', 'use-certbot',
 			'unattended-upgrades', 'roundcube', 'monit', 'monit-alert-email',
 			'ssh-port', 'ssh-permit-root', 'ssh-password-authentication', 'ssh-harden',
 			'channel', 'lang',
@@ -433,6 +441,9 @@ Possible arguments are:
 			self::printHelp();
 			exit;
 		} elseif(isset($_GET['daemon']) && !in_array($_GET['daemon'], array('go', 'php', 'both'), true)) {
+			self::printHelp();
+			exit;
+		} elseif(isset($_GET['ids']) && !in_array($_GET['ids'], array('crowdsec', 'fail2ban', 'none'), true)) {
 			self::printHelp();
 			exit;
 		} elseif(isset($_GET['lang']) && !in_array($_GET['lang'], array('de', 'en'), true)) {
@@ -479,6 +490,12 @@ Possible arguments are:
 		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>PHP-FPM   </white> : <lightyellow>" . $phpList . "</lightyellow>\n");
 		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Mail Stack</white> : " . $mailStack . "\n");
 		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>DNS Stack </white> : " . $dnsStack . "\n");
+		$idsLabel = match(self::getIDSMode()) {
+			'crowdsec' => '<lightgreen>CrowdSec + nftables Firewall Bouncer</lightgreen>',
+			'fail2ban' => '<lightyellow>Fail2Ban (Legacy)</lightyellow>',
+			default => '<darkgrey>Disabled</darkgrey>',
+		};
+		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>IDS / IPS </white> : " . $idsLabel . "\n");
 		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>SSL / ACME</white> : <lightgreen>" . $sslClient . "</lightgreen>\n");
 		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Extras    </white> : "
 			. "FTP=" . (self::shallInstall('ftp') ? '<lightgreen>yes</lightgreen>' : '<darkgrey>no</darkgrey>') . " | "
