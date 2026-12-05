@@ -31,6 +31,44 @@ info() { printf "  %s→%s %s\n" "$C_CYAN" "$C_RESET" "$*"; }
 warn() { printf "  %s⚠%s %s\n" "$C_YELLOW" "$C_RESET" "$*"; }
 fail() { printf "  %s✗%s %s\n" "$C_RED" "$C_RESET" "$*" >&2; exit 1; }
 
+# Animated Braille spinner with live elapsed seconds (falls back cleanly on non-TTY)
+run_with_spinner() {
+	local label="$1"
+	local logfile="$2"
+	shift 2
+
+	if [ ! -t 1 ]; then
+		info "${label}..."
+		"$@" >>"$logfile" 2>&1 || return $?
+		ok "${label}"
+		return 0
+	fi
+
+	local frames=('⠋' '⠙' '⠹' '⠸' '⠼' '⠴' '⠦' '⠧' '⠇' '⠏')
+	local start_ts
+	start_ts="$(date +%s)"
+	"$@" >>"$logfile" 2>&1 &
+	local pid=$!
+	local i=0
+
+	while kill -0 "$pid" 2>/dev/null; do
+		local elapsed=$(( $(date +%s) - start_ts ))
+		printf "\r  %s%s%s %s %s(%ds)%s   " "$C_CYAN" "${frames[$i]}" "$C_RESET" "$label" "$C_DIM" "$elapsed" "$C_RESET"
+		i=$(( (i + 1) % ${#frames[@]} ))
+		sleep 0.12
+	done
+
+	wait "$pid"
+	local rc=$?
+	local total=$(( $(date +%s) - start_ts ))
+	if [ "$rc" -eq 0 ]; then
+		printf "\r  %s✓%s %s %s(%ds)%s          \n" "$C_GREEN" "$C_RESET" "$label" "$C_DIM" "$total" "$C_RESET"
+	else
+		printf "\r  %s✗%s %s %s(failed after %ds)%s\n" "$C_RED" "$C_RESET" "$label" "$C_RED" "$total" "$C_RESET" >&2
+	fi
+	return "$rc"
+}
+
 printf "\n%s╔══════════════════════════════════════════════════════════════╗%s\n" "$C_CYAN$C_BOLD" "$C_RESET"
 printf "%s║             RivoCP AutoInstaller (Modern Edition)            ║%s\n" "$C_CYAN$C_BOLD" "$C_RESET"
 printf "%s║   Panel v2 (Filament 5) • Go rivocpd Agent • Multi-Server    ║%s\n" "$C_CYAN$C_BOLD" "$C_RESET"
@@ -95,10 +133,11 @@ command -v php    >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS php-cli php-mbs
 [ -f /etc/ssl/certs/ca-certificates.crt ] || MISSING_PKGS="$MISSING_PKGS ca-certificates"
 
 if [ -n "$MISSING_PKGS" ]; then
-	info "Installing bootstrap packages:${MISSING_PKGS} (log: ${BOOTSTRAP_LOG})"
-	apt-get update -qq >>"$BOOTSTRAP_LOG" 2>&1
+	run_with_spinner "Updating apt package index" "$BOOTSTRAP_LOG" apt-get update -qq \
+		|| fail "apt-get update failed. Check ${BOOTSTRAP_LOG}"
 	# shellcheck disable=SC2086
-	apt-get install -y -qq -o Dpkg::Use-Pty=0 $MISSING_PKGS >>"$BOOTSTRAP_LOG" 2>&1 \
+	run_with_spinner "Installing bootstrap packages:${MISSING_PKGS}" "$BOOTSTRAP_LOG" \
+		apt-get install -y -qq -o Dpkg::Use-Pty=0 $MISSING_PKGS \
 		|| fail "Bootstrap package install failed. Check ${BOOTSTRAP_LOG}"
 fi
 

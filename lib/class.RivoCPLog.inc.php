@@ -240,10 +240,14 @@ class RivoCPLog {
 	}
 
 	/**
-	 * Prints a clean, colorized phase divider to structure long installation runs.
+	 * Prints a clean, colorized phase divider with a visual progress bar.
 	 */
 	public static function phase($step, $total, $title) {
 		self::log('=== [' . $step . '/' . $total . '] ' . $title . ' ===', RivoCPLog::PRIO_INFO, false);
-		print PXBashColor::getString("\n<lightcyan><bold>┌─ [" . $step . '/' . $total . '] ' . $title . "</bold></lightcyan>\n");
+		$pct = ($total > 0) ? intval(round(($step / $total) * 100)) : 0;
+		$barWidth = 18;
+		$filled = intval(round(($pct / 100) * $barWidth));
+		$bar = '<lightgreen>' . str_repeat('█', $filled) . '</lightgreen><darkgrey>' . str_repeat('░', max(0, $barWidth - $filled)) . '</darkgrey>';
+		print PXBashColor::getString("\n<lightcyan><bold>┌─ [" . $step . '/' . $total . '] ' . $title . "</bold></lightcyan>  " . $bar . ' <white>' . $pct . "%</white>\n");
 	}
 }
