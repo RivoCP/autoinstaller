@@ -2355,6 +2355,11 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			$this->installGoAgent($host_name);
 		}
 
+		// Install optional Beszel lightweight Go Monitoring Hub + Agent
+		if(RivoCP::wantsBeszel()) {
+			$this->installBeszel($host_name);
+		}
+
 		RivoCPLog::info('Checking all services are running.', true);
 		$check_services = array(
 			'mysql',
@@ -2381,6 +2386,9 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		}
 		if(RivoCP::wantsGoAgent()) {
 			$check_services[] = 'rivocpd';
+		}
+		if(RivoCP::wantsBeszel()) {
+			$check_services[] = 'beszel-hub';
 		}
 		if(RivoCP::getIDSMode() === 'crowdsec') {
 			$check_services[] = 'crowdsec';
@@ -2425,6 +2433,47 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		RivoCPLog::info('Your MySQL root password is: ' . $mysql_root_pw, true);
 
 		return true;
+	}
+
+	/**
+	 * Install Beszel lightweight Go Monitoring Hub (port 8090) + Agent (port 45876) as modern Monit replacement.
+	 */
+	protected function installBeszel($host_name) {
+		$arch = self::getOSArchitecture();
+		RivoCPLog::info('Installing Beszel Monitoring Hub (port 8090) for linux/' . $arch . '.', true);
+
+		$hub_dir = '/opt/beszel';
+		if(!is_dir($hub_dir)) {
+			mkdir($hub_dir, 0750, true);
+		}
+
+		$hub_url = 'https://github.com/henrygd/beszel/releases/latest/download/beszel_linux_' . $arch . '.tar.gz';
+		$cmd = 'curl -fsSL ' . escapeshellarg($hub_url) . ' | tar -xz -C ' . escapeshellarg($hub_dir) . ' beszel'
+			. ' && chmod 0755 ' . escapeshellarg($hub_dir . '/beszel');
+		if($this->exec($cmd) === false || !is_file($hub_dir . '/beszel')) {
+			RivoCPLog::warn('Failed to download Beszel Hub binary. Skipping Beszel installation.', true);
+			return;
+		}
+
+		$unit = "[Unit]\n"
+			. "Description=Beszel Monitoring Hub\n"
+			. "After=network-online.target\n"
+			. "Wants=network-online.target\n\n"
+			. "[Service]\n"
+			. "Type=simple\n"
+			. "WorkingDirectory=/opt/beszel\n"
+			. "ExecStart=/opt/beszel/beszel serve --http 0.0.0.0:8090\n"
+			. "Restart=always\n"
+			. "RestartSec=5\n"
+			. "MemoryMax=128M\n"
+			. "PrivateTmp=true\n\n"
+			. "[Install]\n"
+			. "WantedBy=multi-user.target\n";
+		file_put_contents('/etc/systemd/system/beszel-hub.service', $unit);
+		chmod('/etc/systemd/system/beszel-hub.service', 0644);
+
+		$this->exec('systemctl daemon-reload && systemctl enable --now beszel-hub.service 2>&1');
+		RivoCPLog::info('Beszel Monitoring Hub ready at http://' . $host_name . ':8090', true);
 	}
 
 	/**

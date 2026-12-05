@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Cleaner, Full-Color Terminal UX (`rivocp-ai.sh`, `class.RivoCPLog.inc.php`, `class.RivoCP.inc.php`):** Silenced noisy `apt-get`/`needrestart` bootstrap output into `/root/rivocp-install-log/bootstrap.log`, added a structured colorized `Installation Plan` summary tree, and upgraded `RivoCPLog` with color-coded `✓` (green), `→` (cyan/white), `⚠` (yellow), and `✗` (red) status output.
 
 ### Added
+- **Beszel Lightweight Monitoring Hub (`--beszel` & TUI Wizard):** Added optional Beszel Hub (`beszel-hub.service`, port `8090`) alongside native `rivocpd` Auto-Heal as the modern replacement for Monit.
 - **Interactive TUI Setup Wizard, CrowdSec Default IDS & Hybrid Mode Fixes (`rivocp-ai.sh`, `class.RivoCP.inc.php`, `class.RivoCPDebianOS.inc.php`):**
   - Launched automatically when running `rivocp-ai.sh` without CLI flags (`dialog`/`whiptail` 6-step wizard for Server Role, Webserver mode, Go/PHP Daemon, CrowdSec/Fail2Ban IDS, PHP-FPM versions, and extra components).
   - Replaced legacy Fail2Ban default with **CrowdSec + `crowdsec-firewall-bouncer-nftables`** (`--ids=crowdsec|fail2ban|none`, default `crowdsec`) with automatic collection registration (`linux`, `sshd`, `nginx`/`apache2`, `postfix`, `dovecot`).

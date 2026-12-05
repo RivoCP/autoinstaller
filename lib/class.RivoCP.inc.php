@@ -245,6 +245,10 @@ class RivoCP {
 		}
 	}
 
+	public static function wantsBeszel() {
+		return isset($_GET['beszel']) && $_GET['beszel'];
+	}
+
 	public static function getMonitAlertEmail() {
 		if(isset($_GET['monit-alert-email']) && $_GET['monit-alert-email']) {
 			return $_GET['monit-alert-email'];
@@ -359,6 +363,7 @@ Possible arguments are:
 	--use-nginx		->Use NGINX webserver instead of Apache2.
 	--use-hybrid	->Use Hybrid mode (NGINX HTTP/2+3 QUIC frontend reverse proxy -> Apache2 backend).
 	--ids			->Select intrusion prevention system: --ids=<crowdsec|fail2ban|none> (default: crowdsec).
+	--beszel		->Install Beszel lightweight Go monitoring Hub (port 8090) & Agent (modern Monit alternative).
 	--no-panel		->Skip installing the modern Laravel/Filament 5 RivoCP Panel v2 (/usr/local/ispconfig/panel).
 	--use-amavis	->Use Amavis instead of Rspamd for mail filtering.
 	--use-unbound	->Use unbound instead of bind9 for local resolving. Only allowed if --no-dns is set.
@@ -411,7 +416,7 @@ Possible arguments are:
 		$valid_args = array(
 			'help', 'debug', 'interactive',
 			'use-nginx', 'use-hybrid', 'ids', 'use-amavis', 'use-php', 'use-unbound', 'use-ftp-ports', 'use-certbot',
-			'unattended-upgrades', 'roundcube', 'monit', 'monit-alert-email',
+			'unattended-upgrades', 'roundcube', 'monit', 'monit-alert-email', 'beszel',
 			'ssh-port', 'ssh-permit-root', 'ssh-password-authentication', 'ssh-harden',
 			'channel', 'lang',
 			'no-web', 'no-panel', 'no-mail', 'no-dns', 'no-firewall', 'no-roundcube', 'no-pma', 'no-mailman', 'no-quota', 'no-ntp', 'no-local-dns', 'no-jailkit', 'no-ftp',
@@ -485,6 +490,7 @@ Possible arguments are:
 			default => '<darkgrey>Disabled</darkgrey>',
 		};
 		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>IDS / IPS </white> : " . $idsLabel . "\n");
+		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Monitoring</white> : <lightgreen>rivocpd Auto-Heal</lightgreen>" . (self::wantsBeszel() ? ' + <lightgreen>Beszel Hub & Agent (:8090)</lightgreen>' : '') . "\n");
 		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>SSL / ACME</white> : <lightgreen>" . $sslClient . "</lightgreen>\n");
 		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Extras    </white> : "
 			. "FTP=" . (self::shallInstall('ftp') ? '<lightgreen>yes</lightgreen>' : '<darkgrey>no</darkgrey>') . " | "

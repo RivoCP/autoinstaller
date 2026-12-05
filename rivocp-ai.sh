@@ -202,7 +202,7 @@ run_tui_wizard() {
 	local EXTRAS
 	EXTRAS=$("$TUI_BIN" --backtitle "RivoCP AutoInstaller — Interactive Setup" \
 		--title "5/5 Komponenten & Extras (Leertaste = Auswahl)" \
-		--checklist "Zusätzliche Module auswählen:" 16 74 7 \
+		--checklist "Zusätzliche Module auswählen:" 17 74 8 \
 		"panel"     "RivoCP Panel v2 (Laravel + Filament 5)" ON \
 		"firewall"  "UFW Firewall verwalten" ON \
 		"pma"       "phpMyAdmin installieren" ON \
@@ -210,6 +210,7 @@ run_tui_wizard() {
 		"ftp"       "Pure-FTPd (FTPS TLS=2)" ON \
 		"jailkit"   "Jailkit SSH-Chroot" ON \
 		"quota"     "Dateisystem-Quota aktivieren" OFF \
+		"beszel"    "Beszel Monitoring (Moderne Web-UI + Agent, Port 8090)" OFF \
 		3>&1 1>&2 2>&3 < /dev/tty) || fail "Installation vom Benutzer abgebrochen."
 
 	clear 2>/dev/null || true
@@ -242,6 +243,7 @@ run_tui_wizard() {
 	case "$EXTRAS_NORM" in *" ftp "*)       ;; *) FORWARD_ARGS+=(--no-ftp) ;; esac
 	case "$EXTRAS_NORM" in *" jailkit "*)   ;; *) FORWARD_ARGS+=(--no-jailkit) ;; esac
 	case "$EXTRAS_NORM" in *" quota "*)     ;; *) FORWARD_ARGS+=(--no-quota) ;; esac
+	case "$EXTRAS_NORM" in *" beszel "*)    FORWARD_ARGS+=(--beszel) ;; esac
 	return 0
 }
 
