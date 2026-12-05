@@ -179,31 +179,25 @@ class RivoCPDebianOS extends RivoCPBaseOS {
 		} elseif($section === 'mail') {
 			$packages = array(
 				'software-properties-common',
-				'update-inetd',
 				'dnsutils',
-				'resolvconf',
 				'clamav',
 				'clamav-daemon',
 				'zip',
 				'unzip',
 				'bzip2',
 				'xz-utils',
-				'lzip',
 				'borgbackup',
-				'arj',
-				'nomarch',
-				'lzop',
-				'cabextract',
 				'apt-listchanges',
-				'libnet-ldap-perl',
-				'libauthen-sasl-perl',
-				'daemon',
-				'libio-string-perl',
-				'libio-socket-ssl-perl',
-				'libnet-ident-perl',
-				'libnet-dns-perl',
-				'libdbd-mysql-perl'
+				'daemon'
 			);
+
+			if(RivoCP::wantsAmavis()) {
+				$packages = array_merge($packages, array(
+					'arj', 'nomarch', 'lzop', 'cabextract', 'lzip',
+					'libnet-ldap-perl', 'libauthen-sasl-perl', 'libio-string-perl',
+					'libio-socket-ssl-perl', 'libnet-ident-perl', 'libnet-dns-perl', 'libdbd-mysql-perl'
+				));
+			}
 
 			if(RivoCP::shallInstall('local-dns')) {
 				if(RivoCP::wantsUnbound()) {
@@ -216,7 +210,6 @@ class RivoCPDebianOS extends RivoCPBaseOS {
 			if(RivoCP::shallInstall('mail')) {
 				$packages[] = 'rspamd';
 				$packages[] = 'redis-server';
-				$packages[] = 'postgrey';
 			}
 		} elseif($section === 'ftp') {
 			$packages = array(
@@ -225,7 +218,6 @@ class RivoCPDebianOS extends RivoCPBaseOS {
 			);
 		} elseif($section === 'stats') {
 			$packages = array(
-				'awstats',
 				'goaccess'
 			);
 		} elseif($section === 'base') {
@@ -234,9 +226,7 @@ class RivoCPDebianOS extends RivoCPBaseOS {
 				'php-memcache',
 				'php-imagick',
 				'php-gettext',
-				'mcrypt',
 				'imagemagick',
-				'libruby',
 				'memcached',
 				'php-apcu'
 			);
@@ -399,7 +389,7 @@ Alias /phpmyadmin /usr/share/phpmyadmin
 <Directory /usr/share/phpmyadmin/setup/lib>
 	Require all denied
 </Directory>';
-		if(RivoCP::$WEBSERVER === ISPC_WEBSERVER_APACHE) {
+		if(in_array(RivoCP::$WEBSERVER, array(ISPC_WEBSERVER_APACHE, ISPC_WEBSERVER_HYBRID), true)) {
 			file_put_contents('/etc/apache2/conf-available/phpmyadmin.conf', $contents);
 
 			$cmd = 'a2enconf phpmyadmin';
@@ -1841,7 +1831,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		}
 		$this->installPackages($packages);
 
-		if(RivoCP::shallInstall('web') && RivoCP::$WEBSERVER === ISPC_WEBSERVER_APACHE) {
+		if(RivoCP::shallInstall('web') && in_array(RivoCP::$WEBSERVER, array(ISPC_WEBSERVER_APACHE, ISPC_WEBSERVER_HYBRID), true)) {
 			// Disable conflicting modules so mpm_event can be used with http2
 			RivoCPLog::info('Disabling conflicting apache modules.', true);
 			$modules = $this->getApacheModulesToDisable();
@@ -1887,7 +1877,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			throw $ex;
 		}
 
-		if(RivoCP::shallInstall('web') && RivoCP::$WEBSERVER === ISPC_WEBSERVER_APACHE) {
+		if(RivoCP::shallInstall('web') && in_array(RivoCP::$WEBSERVER, array(ISPC_WEBSERVER_APACHE, ISPC_WEBSERVER_HYBRID), true)) {
 			RivoCPLog::info('HTTPoxy config.', true);
 			$httpoxy = '<IfModule mod_headers.c>' . "\n" . '    RequestHeader unset Proxy early' . "\n" . '</IfModule>';
 			file_put_contents('/etc/apache2/conf-available/httpoxy.conf', $httpoxy);
@@ -2110,75 +2100,70 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		$ispconfig_admin_pw = RivoCPFunctions::generatePassword(15);
 
 		if(!RivoCP::wantsInteractive()) {
-			$autoinstall = '[install]
-	language=' . (isset($_GET['lang']) && $_GET['lang'] === 'de' ? 'de' : 'en') . '
-	install_mode=expert
-	hostname=' . $host_name . '
-	mysql_hostname=localhost
-	mysql_port=3306
-	mysql_root_user=root
-	mysql_root_password=' . $mysql_root_pw . '
-	mysql_database=dbispconfig
-	mysql_charset=utf8mb4
-	http_server=' . (RivoCP::$WEBSERVER === ISPC_WEBSERVER_APACHE ? 'apache' : 'nginx') . '
-	ispconfig_port=8080
-	ispconfig_use_ssl=y
-	ispconfig_admin_password=' . $ispconfig_admin_pw . '
-	create_ssl_server_certs=y
-	ignore_hostname_dns=n
-	ispconfig_postfix_ssl_symlink=y
-	ispconfig_pureftpd_ssl_symlink=y
-
-	[ssl_cert]
-	ssl_cert_country=DE
-	ssl_cert_state=None
-	ssl_cert_locality=None
-	ssl_cert_organisation=None
-	ssl_cert_organisation_unit=IT
-	ssl_cert_common_name=' . $host_name . '
-	ssl_cert_email=
-
-	[expert]
-	mysql_ispconfig_user=ispconfig
-	mysql_ispconfig_password=' . RivoCPFunctions::generatePassword(15) . '
-	join_multiserver_setup=n
-	mysql_master_hostname=
-	mysql_master_root_user=
-	mysql_master_root_password=
-	mysql_master_database=
-	configure_mail=' . (RivoCP::shallInstall('mail') ? 'y' : 'n') . '
-	configure_jailkit=' . (RivoCP::shallInstall('jailkit') ? 'y' : 'n') . '
-	configure_ftp=' . (RivoCP::shallInstall('ftp') ? 'y' : 'n') . '
-	configure_dns=' . (RivoCP::shallInstall('dns') ? 'y' : 'n') . '
-	configure_apache=' . (RivoCP::shallInstall('web') && in_array(RivoCP::$WEBSERVER, array(ISPC_WEBSERVER_APACHE, ISPC_WEBSERVER_HYBRID), true) ? 'y' : 'n') . '
-	configure_nginx=' . (RivoCP::shallInstall('web') && in_array(RivoCP::$WEBSERVER, array(ISPC_WEBSERVER_NGINX, ISPC_WEBSERVER_HYBRID), true) ? 'y' : 'n') . '
-	configure_firewall=' . (RivoCP::shallInstall('firewall') ? 'y' : 'n') . '
-	configure_webserver=' . (RivoCP::shallInstall('web') ? 'y' : 'n') . '
-	install_ispconfig_web_interface=' . (RivoCP::shallInstall('web') ? 'y' : 'n') . '
-
-	[update]
-	do_backup=yes
-	mysql_root_password=' . $mysql_root_pw . '
-	mysql_master_hostname=
-	mysql_master_root_user=
-	mysql_master_root_password=
-	mysql_master_database=
-	reconfigure_permissions_in_master_database=no
-	reconfigure_services=yes
-	ispconfig_port=8080
-	create_new_ispconfig_ssl_cert=no
-	reconfigure_crontab=yes
-	create_ssl_server_certs=y
-	ignore_hostname_dns=n
-	ispconfig_postfix_ssl_symlink=y
-	ispconfig_pureftpd_ssl_symlink=y
-
-	; These are for service-detection (defaulting to old behaviour where alle changes were automatically accepted)
-	svc_detect_change_mail_server=yes
-	svc_detect_change_web_server=yes
-	svc_detect_change_dns_server=yes
-	svc_detect_change_firewall_server=yes
-	svc_detect_change_db_server=yes';
+			$autoinstall = "[install]\n"
+				. 'language=' . (isset($_GET['lang']) && $_GET['lang'] === 'de' ? 'de' : 'en') . "\n"
+				. "install_mode=expert\n"
+				. 'hostname=' . $host_name . "\n"
+				. "mysql_hostname=localhost\n"
+				. "mysql_port=3306\n"
+				. "mysql_root_user=root\n"
+				. 'mysql_root_password=' . $mysql_root_pw . "\n"
+				. "mysql_database=dbispconfig\n"
+				. "mysql_charset=utf8mb4\n"
+				. 'http_server=' . (RivoCP::$WEBSERVER === ISPC_WEBSERVER_APACHE ? 'apache' : 'nginx') . "\n"
+				. "ispconfig_port=8080\n"
+				. "ispconfig_use_ssl=y\n"
+				. 'ispconfig_admin_password=' . $ispconfig_admin_pw . "\n"
+				. "create_ssl_server_certs=y\n"
+				. "ignore_hostname_dns=n\n"
+				. "ispconfig_postfix_ssl_symlink=y\n"
+				. "ispconfig_pureftpd_ssl_symlink=y\n\n"
+				. "[ssl_cert]\n"
+				. "ssl_cert_country=DE\n"
+				. "ssl_cert_state=None\n"
+				. "ssl_cert_locality=None\n"
+				. "ssl_cert_organisation=None\n"
+				. "ssl_cert_organisation_unit=IT\n"
+				. 'ssl_cert_common_name=' . $host_name . "\n"
+				. "ssl_cert_email=\n\n"
+				. "[expert]\n"
+				. "mysql_ispconfig_user=ispconfig\n"
+				. 'mysql_ispconfig_password=' . RivoCPFunctions::generatePassword(15) . "\n"
+				. "join_multiserver_setup=n\n"
+				. "mysql_master_hostname=\n"
+				. "mysql_master_root_user=\n"
+				. "mysql_master_root_password=\n"
+				. "mysql_master_database=\n"
+				. 'configure_mail=' . (RivoCP::shallInstall('mail') ? 'y' : 'n') . "\n"
+				. 'configure_jailkit=' . (RivoCP::shallInstall('jailkit') ? 'y' : 'n') . "\n"
+				. 'configure_ftp=' . (RivoCP::shallInstall('ftp') ? 'y' : 'n') . "\n"
+				. 'configure_dns=' . (RivoCP::shallInstall('dns') ? 'y' : 'n') . "\n"
+				. 'configure_apache=' . (RivoCP::shallInstall('web') && in_array(RivoCP::$WEBSERVER, array(ISPC_WEBSERVER_APACHE, ISPC_WEBSERVER_HYBRID), true) ? 'y' : 'n') . "\n"
+				. 'configure_nginx=' . (RivoCP::shallInstall('web') && in_array(RivoCP::$WEBSERVER, array(ISPC_WEBSERVER_NGINX, ISPC_WEBSERVER_HYBRID), true) ? 'y' : 'n') . "\n"
+				. 'configure_firewall=' . (RivoCP::shallInstall('firewall') ? 'y' : 'n') . "\n"
+				. 'configure_webserver=' . (RivoCP::shallInstall('web') ? 'y' : 'n') . "\n"
+				. 'install_ispconfig_web_interface=' . (RivoCP::shallInstall('web') ? 'y' : 'n') . "\n\n"
+				. "[update]\n"
+				. "do_backup=yes\n"
+				. 'mysql_root_password=' . $mysql_root_pw . "\n"
+				. "mysql_master_hostname=\n"
+				. "mysql_master_root_user=\n"
+				. "mysql_master_root_password=\n"
+				. "mysql_master_database=\n"
+				. "reconfigure_permissions_in_master_database=no\n"
+				. "reconfigure_services=yes\n"
+				. "ispconfig_port=8080\n"
+				. "create_new_ispconfig_ssl_cert=no\n"
+				. "reconfigure_crontab=yes\n"
+				. "create_ssl_server_certs=y\n"
+				. "ignore_hostname_dns=n\n"
+				. "ispconfig_postfix_ssl_symlink=y\n"
+				. "ispconfig_pureftpd_ssl_symlink=y\n"
+				. "svc_detect_change_mail_server=yes\n"
+				. "svc_detect_change_web_server=yes\n"
+				. "svc_detect_change_dns_server=yes\n"
+				. "svc_detect_change_firewall_server=yes\n"
+				. "svc_detect_change_db_server=yes\n";
 			if(!RivoCP::shallInstall('local-dns')) {
 				$autoinstall = str_replace("configure_dns=y", "configure_dns=n", $autoinstall);
 			}
@@ -2329,7 +2314,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		}
 
 		// Configure Roundcube permissions after RivoCP installation
-		if(RivoCP::$WEBSERVER === ISPC_WEBSERVER_NGINX && file_exists('/etc/roundcube/config.inc.php')) {
+		if(in_array(RivoCP::$WEBSERVER, array(ISPC_WEBSERVER_NGINX, ISPC_WEBSERVER_HYBRID), true) && file_exists('/etc/roundcube/config.inc.php')) {
 			$cmd = 'chown root:ispapps /etc/roundcube/debian-db.php ; chmod 640 /etc/roundcube/debian-db.php ; chown root:ispapps /etc/roundcube/config.inc.php ; chmod 640 /etc/roundcube/config.inc.php ; chown -R ispapps:adm /var/log/roundcube ; chmod -R 750 /var/log/roundcube ; chown -R ispapps:ispapps /var/lib/roundcube/temp ; chmod -R 750 /var/lib/roundcube/temp';
 			$result = $this->exec($cmd);
 			if($result === false) {

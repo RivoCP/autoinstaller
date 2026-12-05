@@ -361,7 +361,7 @@ RivoCP Autoinstaller
 
 Usage: rivocp-ai.sh [<argument>] [...]
 
-This script automatically installs all needed packages for an RivoCP setup using the guidelines from the "Perfect Server Setup" howtos on www.howtoforge.com.
+This script automatically installs and configures a modern RivoCP server stack (Panel v2, Go rivocpd Agent, Hybrid NGINX/Apache2, multi-PHP-FPM, CrowdSec, SnappyMail, and optional Beszel Monitoring).
 
 Possible arguments are:
 	--help			->Show this help page.

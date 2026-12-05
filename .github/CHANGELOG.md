@@ -19,7 +19,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Beszel Lightweight Monitoring Hub (`--beszel` & TUI Wizard):** Added optional Beszel Hub (`beszel-hub.service`, port `8090`) alongside native `rivocpd` Auto-Heal as the modern replacement for Monit.
 
 ### Fixed
+- **Hybrid Mode & Clean `autoinstall.ini` Fixes (`class.RivoCPDebianOS.inc.php`):** Enabled Apache2 modules (`mpm_event`/`proxy_fcgi`/`httpoxy.conf`), `phpmyadmin.conf`, and NGINX Roundcube permissions in `ISPC_WEBSERVER_HYBRID` mode, and stripped leading tab indentation from generated `autoinstall.ini` sections.
 - **Safe `PXBashColor` Fallback in `RivoCPLog`:** Prevented `unknown tag: ENTER` exceptions when logging raw installer stdout containing `<...>` placeholders and printed `install.php` failure tails cleanly to `STDERR`.
+
+### Removed
+- **Legacy Bloat & EOL OS Cleanup:** Removed EOL `RivoCPDebian10OS` and `RivoCPUbuntu2004OS` classes, dropped obsolete packages (`mcrypt`, `libruby`, `awstats`, `postgrey`, `resolvconf`, `update-inetd`, and Amavis-only Perl/archive unpackers when using Rspamd), and replaced legacy `howtoforge.com` help text.
 - **Interactive TUI Setup Wizard, CrowdSec Default IDS & Hybrid Mode Fixes (`rivocp-ai.sh`, `class.RivoCP.inc.php`, `class.RivoCPDebianOS.inc.php`):**
   - Launched automatically when running `rivocp-ai.sh` without CLI flags (`dialog`/`whiptail` 6-step wizard for Server Role, Webserver mode, Go/PHP Daemon, CrowdSec/Fail2Ban IDS, PHP-FPM versions, and extra components).
   - Replaced legacy Fail2Ban default with **CrowdSec + `crowdsec-firewall-bouncer-nftables`** (`--ids=crowdsec|fail2ban|none`, default `crowdsec`) with automatic collection registration (`linux`, `sshd`, `nginx`/`apache2`, `postfix`, `dovecot`).
