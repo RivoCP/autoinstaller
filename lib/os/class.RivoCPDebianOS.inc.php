@@ -2020,7 +2020,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			}
 
 			$ssl_subject = '/C=DE/ST=None/L=None/O=IT/CN=' . $host_name;
-			$cmd = 'openssl req -x509 -nodes -days 7300 -newkey rsa:2048 -subj ' . escapeshellarg($ssl_subject) . ' -keyout /etc/ssl/private/pure-ftpd.pem -out /etc/ssl/private/pure-ftpd.pem > /dev/null 2>&1';
+			$cmd = 'rm -f /etc/ssl/private/pure-ftpd.pem && openssl req -x509 -nodes -days 7300 -newkey rsa:2048 -subj ' . escapeshellarg($ssl_subject) . ' -keyout /etc/ssl/private/pure-ftpd.pem -out /etc/ssl/private/pure-ftpd.pem > /dev/null 2>&1';
 			$result = $this->exec($cmd);
 			if($result === false) {
 				throw new RivoCPOSException('Command ' . $cmd . ' failed.');
