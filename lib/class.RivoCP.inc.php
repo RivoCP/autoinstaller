@@ -214,15 +214,8 @@ class RivoCP {
 		}
 	}
 
-	public static function getDaemonMode() {
-		if(isset($_GET['daemon']) && in_array($_GET['daemon'], array('go', 'php', 'both'), true)) {
-			return $_GET['daemon'];
-		}
-		return 'go';
-	}
-
 	public static function wantsGoAgent() {
-		return in_array(self::getDaemonMode(), array('go', 'both'), true);
+		return true;
 	}
 
 	public static function wantsPanelV2() {
@@ -365,7 +358,6 @@ Possible arguments are:
 					->This is needed if you want to use expert mode, e.g. to install a slave server that shall be integrated into an existing multiserver setup.
 	--use-nginx		->Use NGINX webserver instead of Apache2.
 	--use-hybrid	->Use Hybrid mode (NGINX HTTP/2+3 QUIC frontend reverse proxy -> Apache2 backend).
-	--daemon		->Select node provisioning daemon: --daemon=<go|php|both> (default: go -> RivoCP/agent rivocpd).
 	--ids			->Select intrusion prevention system: --ids=<crowdsec|fail2ban|none> (default: crowdsec).
 	--no-panel		->Skip installing the modern Laravel/Filament 5 RivoCP Panel v2 (/usr/local/ispconfig/panel).
 	--use-amavis	->Use Amavis instead of Rspamd for mail filtering.
@@ -418,7 +410,7 @@ Possible arguments are:
 
 		$valid_args = array(
 			'help', 'debug', 'interactive',
-			'use-nginx', 'use-hybrid', 'daemon', 'ids', 'use-amavis', 'use-php', 'use-unbound', 'use-ftp-ports', 'use-certbot',
+			'use-nginx', 'use-hybrid', 'ids', 'use-amavis', 'use-php', 'use-unbound', 'use-ftp-ports', 'use-certbot',
 			'unattended-upgrades', 'roundcube', 'monit', 'monit-alert-email',
 			'ssh-port', 'ssh-permit-root', 'ssh-password-authentication', 'ssh-harden',
 			'channel', 'lang',
@@ -438,9 +430,6 @@ Possible arguments are:
 			self::printHelp();
 			exit;
 		} elseif(isset($_GET['channel']) && !in_array($_GET['channel'], array('local', 'stable', 'dev'), true)) {
-			self::printHelp();
-			exit;
-		} elseif(isset($_GET['daemon']) && !in_array($_GET['daemon'], array('go', 'php', 'both'), true)) {
 			self::printHelp();
 			exit;
 		} elseif(isset($_GET['ids']) && !in_array($_GET['ids'], array('crowdsec', 'fail2ban', 'none'), true)) {
@@ -486,7 +475,7 @@ Possible arguments are:
 		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Hostname  </white> : <white><bold>" . $hostDisplay . "</bold></white>  <darkgrey>(Channel: " . self::getRivoCPChannel() . ")</darkgrey>\n");
 		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Webserver </white> : " . $webLabel . "\n");
 		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Panel v2  </white> : " . (self::wantsPanelV2() ? '<lightgreen>Laravel + Filament 5 (/usr/local/ispconfig/panel)</lightgreen>' : '<darkgrey>Disabled</darkgrey>') . "\n");
-		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Daemon    </white> : <lightmagenta><bold>" . strtoupper(self::getDaemonMode()) . (self::wantsGoAgent() ? ' (rivocpd)' : '') . "</bold></lightmagenta>\n");
+		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Daemon    </white> : <lightmagenta><bold>Go Agent (rivocpd — Zero-Dependency, Realtime)</bold></lightmagenta>\n");
 		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>PHP-FPM   </white> : <lightyellow>" . $phpList . "</lightyellow>\n");
 		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Mail Stack</white> : " . $mailStack . "\n");
 		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>DNS Stack </white> : " . $dnsStack . "\n");

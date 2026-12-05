@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Upgraded branding assets ([`.github/assets/logo.png`](.github/assets/logo.png), [`.github/assets/logo.svg`](.github/assets/logo.svg), [`.github/assets/social-banner.png`](.github/assets/social-banner.png)) to the new RivoCP flowing-R multi-server cluster identity (< 1 MB).
 
 ### Changed
+- **Go Agent (`rivocpd`) Sole Standard Daemon:** Removed `--daemon=php|both` option and the Daemon wizard step (now a streamlined 5-step TUI wizard); `rivocpd` is always installed and legacy PHP daemon crons (`server.sh`/`cron.sh`) are automatically disabled.
 - **Cleaner, Full-Color Terminal UX (`rivocp-ai.sh`, `class.RivoCPLog.inc.php`, `class.RivoCP.inc.php`):** Silenced noisy `apt-get`/`needrestart` bootstrap output into `/root/rivocp-install-log/bootstrap.log`, added a structured colorized `Installation Plan` summary tree, and upgraded `RivoCPLog` with color-coded `✓` (green), `→` (cyan/white), `⚠` (yellow), and `✗` (red) status output.
 
 ### Added

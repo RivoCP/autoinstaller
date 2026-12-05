@@ -146,13 +146,13 @@ run_tui_wizard() {
 		TUI_BIN="whiptail"
 	else
 		warn "Neither dialog nor whiptail available; continuing with default all-in-one setup."
-		FORWARD_ARGS+=(--use-hybrid --daemon=go --ids=crowdsec --use-php=8.3,8.4 --lang=de)
+		FORWARD_ARGS+=(--use-hybrid --ids=crowdsec --use-php=8.3,8.4 --lang=de)
 		return 0
 	fi
 
 	local ROLE
 	ROLE=$("$TUI_BIN" --backtitle "RivoCP AutoInstaller — Interactive Setup" \
-		--title "1/6 Server-Rolle wählen" \
+		--title "1/5 Server-Rolle wählen" \
 		--menu "Welche Rolle soll dieser Server im RivoCP-Cluster übernehmen?" 16 74 7 \
 		"all"    "All-in-One Server (Panel v2 + Web + Mail + DNS + DB + FTP)" \
 		"master" "Control Panel v2 + Master DB (kein Mail/DNS/FTP)" \
@@ -166,7 +166,7 @@ run_tui_wizard() {
 	local WEB_MODE="none"
 	if [ "$ROLE" = "all" ] || [ "$ROLE" = "master" ] || [ "$ROLE" = "web" ]; then
 		WEB_MODE=$("$TUI_BIN" --backtitle "RivoCP AutoInstaller — Interactive Setup" \
-			--title "2/6 Webserver-Architektur" \
+			--title "2/5 Webserver-Architektur" \
 			--menu "Welcher Webserver soll eingerichtet werden?" 13 74 3 \
 			"hybrid" "Hybrid: NGINX HTTP/2+3 QUIC -> Apache2 Backend (Empfohlen)" \
 			"nginx"  "NGINX nativ + PHP-FPM" \
@@ -174,18 +174,9 @@ run_tui_wizard() {
 			3>&1 1>&2 2>&3 < /dev/tty) || fail "Installation vom Benutzer abgebrochen."
 	fi
 
-	local DAEMON_MODE
-	DAEMON_MODE=$("$TUI_BIN" --backtitle "RivoCP AutoInstaller — Interactive Setup" \
-		--title "3/6 Provisioning-Daemon" \
-		--menu "Welcher Node-Daemon soll verwendet werden?" 13 74 3 \
-		"go"   "Go Agent (rivocpd — Zero-Dependency, Realtime, Empfohlen)" \
-		"both" "Go Agent + klassischer PHP-Daemon parallel" \
-		"php"  "Nur klassischer PHP-Daemon" \
-		3>&1 1>&2 2>&3 < /dev/tty) || fail "Installation vom Benutzer abgebrochen."
-
 	local IDS_MODE
 	IDS_MODE=$("$TUI_BIN" --backtitle "RivoCP AutoInstaller — Interactive Setup" \
-		--title "4/6 Intrusion Prevention (IDS/IPS)" \
+		--title "3/5 Intrusion Prevention (IDS/IPS)" \
 		--menu "Welches Intrusion-Prevention-System soll installiert werden?" 13 74 3 \
 		"crowdsec" "CrowdSec + nftables Firewall Bouncer (Empfohlen)" \
 		"fail2ban" "Fail2Ban (Legacy)" \
@@ -196,7 +187,7 @@ run_tui_wizard() {
 	if [ "$WEB_MODE" != "none" ]; then
 		local PHP_SEL
 		PHP_SEL=$("$TUI_BIN" --backtitle "RivoCP AutoInstaller — Interactive Setup" \
-			--title "5/6 PHP-FPM Versionen (Leertaste = Auswahl)" \
+			--title "4/5 PHP-FPM Versionen (Leertaste = Auswahl)" \
 			--checklist "Welche PHP-Versionen sollen installiert werden?" 15 68 6 \
 			"8.5" "PHP 8.5 (Aktuellste Version)" OFF \
 			"8.4" "PHP 8.4 (Empfohlen / LTS-Standard)" ON \
@@ -210,7 +201,7 @@ run_tui_wizard() {
 
 	local EXTRAS
 	EXTRAS=$("$TUI_BIN" --backtitle "RivoCP AutoInstaller — Interactive Setup" \
-		--title "6/6 Komponenten & Extras (Leertaste = Auswahl)" \
+		--title "5/5 Komponenten & Extras (Leertaste = Auswahl)" \
 		--checklist "Zusätzliche Module auswählen:" 17 74 8 \
 		"panel"     "RivoCP Panel v2 (Laravel + Filament 5)" ON \
 		"firewall"  "UFW Firewall verwalten" ON \
@@ -237,7 +228,7 @@ run_tui_wizard() {
 	[ "$WEB_MODE" = "hybrid" ] && FORWARD_ARGS+=(--use-hybrid)
 	[ "$WEB_MODE" = "nginx" ]  && FORWARD_ARGS+=(--use-nginx)
 	[ "$WEB_MODE" != "none" ]  && FORWARD_ARGS+=("--use-php=${PHP_VERS}")
-	FORWARD_ARGS+=("--daemon=${DAEMON_MODE}" "--ids=${IDS_MODE}" "--lang=de")
+	FORWARD_ARGS+=("--ids=${IDS_MODE}" "--lang=de")
 
 	echo "$EXTRAS" | grep -q '"panel"'     || FORWARD_ARGS+=(--no-panel)
 	echo "$EXTRAS" | grep -q '"firewall"'  || FORWARD_ARGS+=(--no-firewall)

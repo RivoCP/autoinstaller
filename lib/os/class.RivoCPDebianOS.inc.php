@@ -2599,6 +2599,11 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		chmod($unit_file, 0644);
 
 		$this->exec('systemctl daemon-reload && systemctl enable --now rivocpd.service 2>&1');
+
+		// Disable legacy PHP daemon crons so Go rivocpd is the sole provisioning daemon
+		$this->exec('crontab -l 2>/dev/null | grep -v "/usr/local/ispconfig/server/server.sh" | grep -v "/usr/local/ispconfig/server/cron.sh" | crontab - 2>/dev/null || true');
+		$this->exec('rm -f /etc/cron.d/ispconfig /etc/systemd/system/rivocp-daemon.service 2>/dev/null || true');
+		RivoCPLog::info('Go Agent (rivocpd) enabled and legacy PHP daemon crons disabled.', true);
 	}
 
 	protected function getSystemPHPVersion() {

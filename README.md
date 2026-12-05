@@ -28,11 +28,11 @@ curl -fsSL https://raw.githubusercontent.com/RivoCP/autoinstaller/main/rivocp-ai
 
 # Unattended one-liner (Debian 11–13 / Ubuntu 22.04–26.04 LTS)
 curl -fsSL https://raw.githubusercontent.com/RivoCP/autoinstaller/main/rivocp-ai.sh | bash -s -- \
-  --role=all --use-hybrid --daemon=go --ids=crowdsec --use-php=8.3,8.4 --lang=de --i-know-what-i-am-doing
+  --role=all --use-hybrid --ids=crowdsec --use-php=8.3,8.4 --lang=de --i-know-what-i-am-doing
 ```
 
 ### Modern Options
-- `--daemon=go|php|both` — Node daemon selection (default: `go` → [`RivoCP/agent`](https://github.com/RivoCP/agent) `rivocpd` + hardened systemd unit)
+- **Go Agent (`rivocpd`)**: Always installed as the sole node daemon (`RivoCP/agent` + hardened systemd unit; legacy PHP daemon crons are disabled automatically)
 - `--ids=crowdsec|fail2ban|none` — Intrusion Prevention (default: `crowdsec` + `crowdsec-firewall-bouncer-nftables`)
 - `--use-hybrid` — NGINX HTTP/2+3 QUIC frontend reverse proxy → Apache2 backend (`127.0.0.1:8088`)
 - `--use-nginx` — Native NGINX + PHP-FPM
