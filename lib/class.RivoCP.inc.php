@@ -8,6 +8,7 @@ if(function_exists('spl_autoload_register')) {
 define('ISPC_WEBSERVER_NONE', 0);
 define('ISPC_WEBSERVER_APACHE', 1);
 define('ISPC_WEBSERVER_NGINX', 2);
+define('ISPC_WEBSERVER_HYBRID', 3);
 
 /**
  * Main controller class
@@ -63,6 +64,8 @@ class RivoCP {
 
 		if(!self::shallInstall('web')) {
 			self::$WEBSERVER = ISPC_WEBSERVER_NONE;
+		} elseif(isset($_GET['use-hybrid']) && $_GET['use-hybrid']) {
+			self::$WEBSERVER = ISPC_WEBSERVER_HYBRID;
 		} elseif(isset($_GET['use-nginx']) && $_GET['use-nginx']) {
 			self::$WEBSERVER = ISPC_WEBSERVER_NGINX;
 		} else {
@@ -184,13 +187,7 @@ class RivoCP {
 	}
 
 	public static function wantsPHP() {
-		// If a new version is added, the getApacheModulesToDisable function should be updated to disable the latest version (this part could be improved)
 		$available_php_versions = array(
-			'5.6',
-			'7.0',
-			'7.1',
-			'7.2',
-			'7.3',
 			'7.4',
 			'8.0',
 			'8.1',
@@ -199,12 +196,13 @@ class RivoCP {
 			'8.4',
 			'8.5'
 		);
+		$default_php_versions = array('8.3', '8.4');
 		if(isset($_GET['use-php']) && $_GET['use-php']) {
 			if ($_GET['use-php'] === 'system') {
 				return $_GET['use-php'];
 			} else {
-				$use_php = explode(',',$_GET['use-php']);
-				$php_versions = array_intersect($use_php, $available_php_versions);
+				$use_php = array_map('trim', explode(',', $_GET['use-php']));
+				$php_versions = array_values(array_intersect($use_php, $available_php_versions));
 				if(!empty($php_versions)) {
 					return $php_versions;
 				} else {
@@ -212,8 +210,23 @@ class RivoCP {
 				}
 			}
 		} else {
-			return $available_php_versions;
+			return $default_php_versions;
 		}
+	}
+
+	public static function getDaemonMode() {
+		if(isset($_GET['daemon']) && in_array($_GET['daemon'], array('go', 'php', 'both'), true)) {
+			return $_GET['daemon'];
+		}
+		return 'go';
+	}
+
+	public static function wantsGoAgent() {
+		return in_array(self::getDaemonMode(), array('go', 'both'), true);
+	}
+
+	public static function wantsPanelV2() {
+		return self::shallInstall('web') && self::shallInstall('panel');
 	}
 
 	public static function wantsRoundcube() {
@@ -344,10 +357,12 @@ Possible arguments are:
 	--interactive	->Don\'t install RivoCP in non-interactive mode.
 					->This is needed if you want to use expert mode, e.g. to install a slave server that shall be integrated into an existing multiserver setup.
 	--use-nginx		->Use NGINX webserver instead of Apache2.
+	--use-hybrid	->Use Hybrid mode (NGINX HTTP/2+3 QUIC frontend reverse proxy -> Apache2 backend).
+	--daemon		->Select node provisioning daemon: --daemon=<go|php|both> (default: go -> RivoCP/agent rivocpd).
+	--no-panel		->Skip installing the modern Laravel/Filament 5 RivoCP Panel v2 (/usr/local/ispconfig/panel).
 	--use-amavis	->Use Amavis instead of Rspamd for mail filtering.
 	--use-unbound	->Use unbound instead of bind9 for local resolving. Only allowed if --no-dns is set.
-	--use-php		->Use specific PHP versions, comma separated, instead of installing multiple PHP, e.g. --use-php=7.4,8.0 (5.6, 7.0, 7.1, 7.2, 7.3, 7.4, 8.0, 8.1, 8.2, 8.3, 8.4 and 8.5 available).
-					->--use-php=system disables the sury repository and just installs the system\'s default PHP version (except on Debian 13 where it will be replaced with 8.4).
+	--use-php		->Use specific PHP versions, comma separated (default: 8.3,8.4; available: 7.4, 8.0, 8.1, 8.2, 8.3, 8.4, 8.5, or system).
 	--use-ftp-ports ->This option sets the passive port range for pure-ftpd. You have to specify the port range separated by hyphen, e.g. --use-ftp-ports=40110-40210.
 					->If not provided the passive port range will not be configured.
 	--use-certbot	->Use Certbot instead of acme.sh for issuing Let\'s Encrypt certificates. Not advised unless you are migrating from an old server that uses Certbot.
@@ -395,11 +410,11 @@ Possible arguments are:
 
 		$valid_args = array(
 			'help', 'debug', 'interactive',
-			'use-nginx', 'use-amavis', 'use-php', 'use-unbound', 'use-ftp-ports', 'use-certbot',
+			'use-nginx', 'use-hybrid', 'daemon', 'use-amavis', 'use-php', 'use-unbound', 'use-ftp-ports', 'use-certbot',
 			'unattended-upgrades', 'roundcube', 'monit', 'monit-alert-email',
 			'ssh-port', 'ssh-permit-root', 'ssh-password-authentication', 'ssh-harden',
 			'channel', 'lang',
-			'no-web', 'no-mail', 'no-dns', 'no-firewall', 'no-roundcube', 'no-pma', 'no-mailman', 'no-quota', 'no-ntp', 'no-local-dns', 'no-jailkit', 'no-ftp',
+			'no-web', 'no-panel', 'no-mail', 'no-dns', 'no-firewall', 'no-roundcube', 'no-pma', 'no-mailman', 'no-quota', 'no-ntp', 'no-local-dns', 'no-jailkit', 'no-ftp',
 			'i-know-what-i-am-doing'
 		);
 
@@ -415,6 +430,9 @@ Possible arguments are:
 			self::printHelp();
 			exit;
 		} elseif(isset($_GET['channel']) && !in_array($_GET['channel'], array('local', 'stable', 'dev'), true)) {
+			self::printHelp();
+			exit;
+		} elseif(isset($_GET['daemon']) && !in_array($_GET['daemon'], array('go', 'php', 'both'), true)) {
 			self::printHelp();
 			exit;
 		} elseif(isset($_GET['lang']) && !in_array($_GET['lang'], array('de', 'en'), true)) {

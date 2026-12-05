@@ -23,25 +23,37 @@ Dedicated bare-metal and VM installer for **[RivoCP](https://github.com/RivoCP/r
 ## 🚀 Quick Start
 
 ```bash
+# Direct one-liner (Debian 11–13 / Ubuntu 22.04–26.04 LTS)
+curl -fsSL https://raw.githubusercontent.com/RivoCP/autoinstaller/main/rivocp-ai.sh | bash -s -- \
+  --role=all --use-hybrid --daemon=go --use-php=8.3,8.4 --lang=de --i-know-what-i-am-doing
+
+# Or clone & run locally
 git clone https://github.com/RivoCP/autoinstaller.git /opt/rivocp-autoinstaller
 cd /opt/rivocp-autoinstaller
-./rivocp-ai.sh --role=all --use-php=8.2,8.3,8.4,8.5
+./rivocp-ai.sh --role=all --use-hybrid --daemon=go --use-php=8.3,8.4
 ```
 
+### Modern Options
+- `--daemon=go|php|both` — Node daemon selection (default: `go` → [`RivoCP/agent`](https://github.com/RivoCP/agent) `rivocpd` + hardened systemd unit)
+- `--use-hybrid` — NGINX HTTP/2+3 QUIC frontend reverse proxy → Apache2 backend
+- `--use-nginx` — Native NGINX + PHP-FPM
+- `--use-php=8.3,8.4` — Multi-PHP-FPM versions (default: `8.3,8.4`; available: `7.4`–`8.5` or `system`)
+- `--no-panel` — Skip installing the Laravel / Filament 5 Panel v2 (`/usr/local/ispconfig/panel`)
+
 ### Multi-Server Roles (`--role=...`)
-- `--role=all` — Single-server full stack (Panel + Web + Mail + DNS + DB + FTP)
-- `--role=master` — Control Panel + Master DB
-- `--role=web` — Apache2 / NGINX + multi-PHP-FPM
-- `--role=mail` — Postfix + Dovecot + Rspamd
-- `--role=dns` — BIND9 / PowerDNS
-- `--role=db` — MariaDB / PostgreSQL / Valkey
-- `--role=ftp` — Pure-FTPd FTPS (`TLS=2`) / SFTP
+- `--role=all` — Single-server full stack (Panel v2 + Go `rivocpd` + Web + Mail + DNS + DB + FTP)
+- `--role=master` — Control Panel v2 + Master DB + Go `rivocpd`
+- `--role=web` — Apache2 / NGINX / Hybrid + multi-PHP-FPM + Go `rivocpd`
+- `--role=mail` — Postfix + Dovecot + Rspamd + Go `rivocpd`
+- `--role=dns` — BIND9 / PowerDNS + Go `rivocpd`
+- `--role=db` — MariaDB / PostgreSQL + Go `rivocpd`
+- `--role=ftp` — Pure-FTPd FTPS (`TLS=2`) / SFTP + Go `rivocpd`
 
 ## 📚 Related Repositories & Documentation
 - **Core & Panel:** [RivoCP/rivocp](https://github.com/RivoCP/rivocp)
+- **Go Node Agent (`rivocpd`):** [RivoCP/agent](https://github.com/RivoCP/agent)
 - **Docker & E2E Harness:** [RivoCP/docker](https://github.com/RivoCP/docker)
+- **Extension & Theme Registry:** [RivoCP/registry](https://github.com/RivoCP/registry)
 - **Security Policy:** [SECURITY.md](SECURITY.md)
-- **Changelog:** [CHANGELOG.md](CHANGELOG.md)
-- **Contributors:** [CONTRIBUTORS.md](CONTRIBUTORS.md)
 - **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 - **Contributors:** [CONTRIBUTORS.md](CONTRIBUTORS.md)

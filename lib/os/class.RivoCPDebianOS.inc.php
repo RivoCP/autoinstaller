@@ -118,14 +118,21 @@ class RivoCPDebianOS extends RivoCPBaseOS {
 				'apache2',
 				'apache2-utils',
 				'libapache2-mod-fcgid',
-				'apache2-suexec-pristine',
-				'libapache2-mod-python',
-				'libapache2-mod-passenger'
+				'apache2-suexec-pristine'
 			);
 		} elseif(RivoCP::$WEBSERVER === ISPC_WEBSERVER_NGINX) {
 			$packages = array(
 				'nginx-full',
 				'fcgiwrap'
+			);
+		} elseif(RivoCP::$WEBSERVER === ISPC_WEBSERVER_HYBRID) {
+			$packages = array(
+				'nginx-full',
+				'fcgiwrap',
+				'apache2',
+				'apache2-utils',
+				'libapache2-mod-fcgid',
+				'apache2-suexec-pristine'
 			);
 		} else {
 			$packages = array();
@@ -2078,6 +2085,9 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		if(RivoCP::shallInstall('web')) {
 			if(RivoCP::$WEBSERVER === ISPC_WEBSERVER_APACHE) {
 				$this->restartService('apache2');
+			} elseif(RivoCP::$WEBSERVER === ISPC_WEBSERVER_HYBRID) {
+				$this->restartService('apache2');
+				$this->restartService('nginx');
 			} else {
 				$this->restartService('nginx');
 			}
@@ -2180,33 +2190,52 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 
 		$channel = RivoCP::getRivoCPChannel();
 		$local_repo_root = realpath(dirname(APP_DIR));
+		$panel_staging_dir = '/usr/local/ispconfig/panel';
+		$fork_sql_staging_dir = '/usr/local/ispconfig/install-fork-sql';
 		if($channel === 'local' && $local_repo_root !== false && is_file($local_repo_root . '/install/install.php')) {
 			RivoCPLog::info('Installing RivoCP from local monorepo checkout: ' . $local_repo_root, true);
 			$cmd = 'cd ' . escapeshellarg($local_repo_root . '/install') . ' && php -q install.php ' . $ai_argument . ' 2>&1';
+			if(is_dir($local_repo_root . '/panel')) {
+				$cmd .= ' && mkdir -p ' . escapeshellarg($panel_staging_dir) . ' && cp -a ' . escapeshellarg($local_repo_root . '/panel') . '/. ' . escapeshellarg($panel_staging_dir) . '/';
+			}
+			if(is_dir($local_repo_root . '/install/sql/fork')) {
+				$cmd .= ' && mkdir -p ' . escapeshellarg($fork_sql_staging_dir) . ' && cp -a ' . escapeshellarg($local_repo_root . '/install/sql/fork') . '/. ' . escapeshellarg($fork_sql_staging_dir) . '/';
+			}
 		} else {
-			$repo = getenv('RIVOCP_REPO') ?: 'RivoCP/rivocp';
+			$repo = getenv('RIVOCP_CORE_REPO') ?: 'RivoCP/rivocp';
 			$token = getenv('GITHUB_TOKEN') ?: '';
 			$auth_header = ($token !== '') ? ' --header=' . escapeshellarg('Authorization: Bearer ' . $token) : '';
-			$tmpdir = '/tmp/ispconfig3_install_' . bin2hex(random_bytes(8));
+			$tmpdir = '/tmp/rivocp_install_' . bin2hex(random_bytes(8));
+			$main_url = 'https://github.com/' . $repo . '/archive/refs/heads/main.tar.gz';
+			$ver_url = 'https://github.com/' . $repo . '/releases/latest/download/ispconfig3_version.txt';
+
+			$stage_extras = ' && if [ -d panel ]; then mkdir -p ' . escapeshellarg($panel_staging_dir) . ' && cp -a panel/. ' . escapeshellarg($panel_staging_dir) . '/; fi'
+				. ' && if [ -d install/sql/fork ]; then mkdir -p ' . escapeshellarg($fork_sql_staging_dir) . ' && cp -a install/sql/fork/. ' . escapeshellarg($fork_sql_staging_dir) . '/; fi';
+
 			if($channel === 'dev') {
-				$url = 'https://github.com/' . $repo . '/archive/refs/heads/main.tar.gz';
 				$cmd = 'mkdir -m 0700 -p ' . escapeshellarg($tmpdir)
 					. ' && cd ' . escapeshellarg($tmpdir)
-					. ' && wget -q' . $auth_header . ' -O ispconfig.tar.gz ' . escapeshellarg($url) . ' >/dev/null 2>&1'
-					. ' && tar --strip-components=1 -xzf ispconfig.tar.gz'
+					. ' && wget -q' . $auth_header . ' -O rivocp.tar.gz ' . escapeshellarg($main_url) . ' >/dev/null 2>&1'
+					. ' && tar --strip-components=1 -xzf rivocp.tar.gz'
+					. $stage_extras
 					. ' && cd install && php -q install.php ' . $ai_argument . ' 2>&1'
 					. ' ; EXIT_CODE=$?; cd /tmp; rm -rf ' . escapeshellarg($tmpdir) . ' 2>&1; exit $EXIT_CODE';
 			} else {
-				$ver_url = 'https://github.com/' . $repo . '/releases/latest/download/ispconfig3_version.txt';
+				// Try verified latest GitHub release first; gracefully fall back to main branch if no release tarball exists yet.
 				$cmd = 'mkdir -m 0700 -p ' . escapeshellarg($tmpdir)
 					. ' && cd ' . escapeshellarg($tmpdir)
-					. ' && VER=$(wget -qO-' . $auth_header . ' ' . escapeshellarg($ver_url) . ' | tr -d "[:space:]")'
-					. ' && test -n "$VER"'
-					. ' && ARCHIVE="RivoCP-${VER}.tar.gz"'
-					. ' && wget -q' . $auth_header . ' -O "$ARCHIVE" "https://github.com/' . $repo . '/releases/download/v${VER}/${ARCHIVE}" >/dev/null 2>&1'
-					. ' && wget -q' . $auth_header . ' -O "${ARCHIVE}.sha256" "https://github.com/' . $repo . '/releases/download/v${VER}/${ARCHIVE}.sha256" >/dev/null 2>&1'
-					. ' && sha256sum -c "${ARCHIVE}.sha256"'
-					. ' && tar --strip-components=1 -xzf "$ARCHIVE"'
+					. ' && VER=$(wget -qO-' . $auth_header . ' ' . escapeshellarg($ver_url) . ' 2>/dev/null | tr -d "[:space:]" || true)'
+					. ' && if [ -n "$VER" ]; then '
+					. 'ARCHIVE="RivoCP-${VER}.tar.gz" '
+					. '&& wget -q' . $auth_header . ' -O "$ARCHIVE" "https://github.com/' . $repo . '/releases/download/v${VER}/${ARCHIVE}" >/dev/null 2>&1 '
+					. '&& wget -q' . $auth_header . ' -O "${ARCHIVE}.sha256" "https://github.com/' . $repo . '/releases/download/v${VER}/${ARCHIVE}.sha256" >/dev/null 2>&1 '
+					. '&& sha256sum -c "${ARCHIVE}.sha256" '
+					. '&& tar --strip-components=1 -xzf "$ARCHIVE"; '
+					. 'else '
+					. 'wget -q' . $auth_header . ' -O rivocp.tar.gz ' . escapeshellarg($main_url) . ' >/dev/null 2>&1 '
+					. '&& tar --strip-components=1 -xzf rivocp.tar.gz; '
+					. 'fi'
+					. $stage_extras
 					. ' && cd install && php -q install.php ' . $ai_argument . ' 2>&1'
 					. ' ; EXIT_CODE=$?; cd /tmp; rm -rf ' . escapeshellarg($tmpdir) . ' 2>&1; exit $EXIT_CODE';
 			}
@@ -2300,6 +2329,16 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		}
 
 
+		// Deploy modern RivoCP Panel v2 (Laravel + Filament 5) and apply fork SQL migrations
+		if(RivoCP::wantsPanelV2()) {
+			$this->installRivoCPPanel($host_name);
+		}
+
+		// Install zero-dependency Go provisioning & monitoring daemon (rivocpd)
+		if(RivoCP::wantsGoAgent()) {
+			$this->installGoAgent($host_name);
+		}
+
 		RivoCPLog::info('Checking all services are running.', true);
 		$check_services = array(
 			'mysql',
@@ -2319,7 +2358,13 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 				$check_services[] = 'apache2';
 			} elseif(RivoCP::$WEBSERVER === ISPC_WEBSERVER_NGINX) {
 				$check_services[] = 'nginx';
+			} elseif(RivoCP::$WEBSERVER === ISPC_WEBSERVER_HYBRID) {
+				$check_services[] = 'nginx';
+				$check_services[] = 'apache2';
 			}
+		}
+		if(RivoCP::wantsGoAgent()) {
+			$check_services[] = 'rivocpd';
 		}
 		if(RivoCP::shallInstall('ftp')) {
 			$check_services[] = 'pureftpd';
@@ -2361,7 +2406,148 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		return true;
 	}
 
+	/**
+	 * Apply RivoCP fork SQL migrations and bootstrap the modern Laravel / Filament 5 Panel v2.
+	 */
+	protected function installRivoCPPanel($host_name) {
+		$panel_dir = '/usr/local/ispconfig/panel';
+		$fork_sql_dir = '/usr/local/ispconfig/install-fork-sql';
+		$ispc_config = RivoCPConnector::getLocalConfig();
+		$db_name = ($ispc_config && !empty($ispc_config['db_database'])) ? $ispc_config['db_database'] : 'dbispconfig';
+		$db_user = ($ispc_config && !empty($ispc_config['db_user'])) ? $ispc_config['db_user'] : 'ispconfig';
+		$db_pass = ($ispc_config && !empty($ispc_config['db_password'])) ? $ispc_config['db_password'] : '';
+
+		if(is_dir($fork_sql_dir)) {
+			RivoCPLog::info('Applying RivoCP fork SQL migrations to ' . $db_name . '.', true);
+			$files = glob($fork_sql_dir . '/*.sql');
+			if(is_array($files)) {
+				sort($files);
+				foreach($files as $sql_file) {
+					$this->exec('mysql --defaults-file=/etc/mysql/debian.cnf ' . escapeshellarg($db_name) . ' < ' . escapeshellarg($sql_file) . ' 2>&1');
+				}
+			}
+		}
+
+		if(!is_file($panel_dir . '/artisan')) {
+			RivoCPLog::warn('RivoCP Panel v2 files not found in ' . $panel_dir . ' (skipping).', true);
+			return;
+		}
+
+		RivoCPLog::info('Bootstrapping RivoCP Panel v2 (Laravel + Filament 5) in ' . $panel_dir . '.', true);
+
+		// Ensure Composer is installed
+		if($this->exec('command -v composer >/dev/null 2>&1') === false) {
+			$this->exec('curl -fsSL https://getcomposer.org/installer -o /tmp/composer-setup.php && php /tmp/composer-setup.php --install-dir=/usr/local/bin --filename=composer && rm -f /tmp/composer-setup.php 2>&1');
+		}
+
+		$env_file = $panel_dir . '/.env';
+		if(!is_file($env_file) && is_file($panel_dir . '/.env.example')) {
+			$env_content = file_get_contents($panel_dir . '/.env.example');
+			$env_content = preg_replace('/^APP_NAME=.*$/m', 'APP_NAME="RivoCP"', $env_content);
+			$env_content = preg_replace('/^APP_ENV=.*$/m', 'APP_ENV=production', $env_content);
+			$env_content = preg_replace('/^APP_DEBUG=.*$/m', 'APP_DEBUG=false', $env_content);
+			$env_content = preg_replace('/^APP_URL=.*$/m', 'APP_URL=https://' . $host_name . ':8080', $env_content);
+			$env_content = preg_replace('/^DB_CONNECTION=.*$/m', 'DB_CONNECTION=mariadb', $env_content);
+			$env_content = preg_replace('/^DB_HOST=.*$/m', 'DB_HOST=127.0.0.1', $env_content);
+			$env_content = preg_replace('/^DB_PORT=.*$/m', 'DB_PORT=3306', $env_content);
+			$env_content = preg_replace('/^DB_DATABASE=.*$/m', 'DB_DATABASE=' . $db_name, $env_content);
+			$env_content = preg_replace('/^DB_USERNAME=.*$/m', 'DB_USERNAME=' . $db_user, $env_content);
+			$env_content = preg_replace('/^DB_PASSWORD=.*$/m', 'DB_PASSWORD="' . str_replace('"', '\\"', $db_pass) . '"', $env_content);
+			file_put_contents($env_file, $env_content);
+			chmod($env_file, 0640);
+		}
+
+		$cmd = 'cd ' . escapeshellarg($panel_dir)
+			. ' && COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-interaction 2>&1'
+			. ' && php artisan key:generate --force --no-interaction 2>&1'
+			. ' && php artisan storage:link --no-interaction 2>&1 || true'
+			. ' && php artisan filament:optimize --no-interaction 2>&1 || true'
+			. ' && chown -R www-data:www-data ' . escapeshellarg($panel_dir . '/storage') . ' ' . escapeshellarg($panel_dir . '/bootstrap/cache');
+		$this->exec($cmd);
+	}
+
+	/**
+	 * Install the zero-dependency Go provisioning & realtime monitoring daemon (rivocpd)
+	 * from RivoCP/agent (prebuilt release binary or source build fallback) + hardened systemd unit.
+	 */
+	protected function installGoAgent($host_name) {
+		$repo = getenv('RIVOCP_AGENT_REPO') ?: 'RivoCP/agent';
+		$arch = self::getOSArchitecture();
+		$bin_path = '/usr/local/bin/rivocpd';
+		$cfg_dir = '/etc/rivocpd';
+		$cfg_file = $cfg_dir . '/config.json';
+		$unit_file = '/etc/systemd/system/rivocpd.service';
+
+		RivoCPLog::info('Installing RivoCP Go Agent (rivocpd) for linux/' . $arch . '.', true);
+
+		$release_url = 'https://github.com/' . $repo . '/releases/latest/download/rivocpd-linux-' . $arch;
+		$downloaded = $this->exec('curl -fsSL -o ' . escapeshellarg($bin_path) . ' ' . escapeshellarg($release_url) . ' 2>&1');
+
+		if($downloaded === false || !is_file($bin_path) || filesize($bin_path) < 100000) {
+			@unlink($bin_path);
+			RivoCPLog::info('No prebuilt rivocpd release binary found; building rivocpd from ' . $repo . ' (main).', true);
+			if($this->exec('command -v go >/dev/null 2>&1') === false) {
+				$this->installPackages(array('golang-go'));
+			}
+			$tmpdir = '/tmp/rivocpd_build_' . bin2hex(random_bytes(8));
+			$src_url = 'https://github.com/' . $repo . '/archive/refs/heads/main.tar.gz';
+			$build_cmd = 'mkdir -m 0700 -p ' . escapeshellarg($tmpdir)
+				. ' && cd ' . escapeshellarg($tmpdir)
+				. ' && curl -fsSL -o agent.tar.gz ' . escapeshellarg($src_url)
+				. ' && tar --strip-components=1 -xzf agent.tar.gz'
+				. ' && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ' . escapeshellarg($bin_path) . ' ./cmd/rivocpd 2>&1'
+				. ' ; RC=$?; cd /tmp; rm -rf ' . escapeshellarg($tmpdir) . '; exit $RC';
+			if($this->exec($build_cmd) === false) {
+				RivoCPLog::warn('Failed to build rivocpd Go agent (PHP daemon remains available as fallback).', true);
+				return;
+			}
+		}
+
+		chmod($bin_path, 0755);
+
+		$ispc_config = RivoCPConnector::getLocalConfig();
+		$server_id = ($ispc_config && isset($ispc_config['server_id'])) ? intval($ispc_config['server_id']) : 1;
+
+		if(!is_dir($cfg_dir)) {
+			mkdir($cfg_dir, 0750, true);
+		}
+		if(!is_file($cfg_file)) {
+			$agent_cfg = json_encode(array(
+				'server_id' => $server_id,
+				'node_name' => $host_name,
+				'panel_api_url' => 'https://' . $host_name . ':8080/api/v1',
+				'panel_api_token' => '',
+				'poll_interval' => '3s',
+				'monitor_interval' => '30s',
+				'dry_run' => false,
+			), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n";
+			file_put_contents($cfg_file, $agent_cfg);
+			chmod($cfg_file, 0600);
+		}
+
+		$unit = "[Unit]\n"
+			. "Description=RivoCP Provisioning & Realtime Monitoring Agent (Go)\n"
+			. "After=network-online.target mariadb.service\n"
+			. "Wants=network-online.target\n\n"
+			. "[Service]\n"
+			. "Type=simple\n"
+			. "ExecStart=/usr/local/bin/rivocpd --config /etc/rivocpd/config.json\n"
+			. "Restart=always\n"
+			. "RestartSec=3\n"
+			. "MemoryMax=128M\n"
+			. "PrivateTmp=true\n"
+			. "ProtectKernelTunables=true\n"
+			. "ProtectControlGroups=true\n"
+			. "NoNewPrivileges=false\n\n"
+			. "[Install]\n"
+			. "WantedBy=multi-user.target\n";
+		file_put_contents($unit_file, $unit);
+		chmod($unit_file, 0644);
+
+		$this->exec('systemctl daemon-reload && systemctl enable --now rivocpd.service 2>&1');
+	}
+
 	protected function getSystemPHPVersion() {
-		return '7.0';
+		return '8.3';
 	}
 }

@@ -11,6 +11,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Upgraded branding assets ([`.github/assets/logo.png`](.github/assets/logo.png), [`.github/assets/logo.svg`](.github/assets/logo.svg), [`.github/assets/social-banner.png`](.github/assets/social-banner.png)) to the new RivoCP flowing-R multi-server cluster identity (< 1 MB).
 
 ### Added
+- **Modern Bare-Metal Installer Overhaul (`rivocp-ai.sh`, `class.RivoCP.inc.php`, `class.RivoCPDebianOS.inc.php`):**
+  - Rewrote `rivocp-ai.sh` in Bash (`set -euo pipefail`) with modern box-header UI, pre-flight root/OS/arch/RAM/disk/FQDN checks, automatic bootstrap dependency installation, safe TTY detection, and separate `RIVOCP_AI_REPO` / `RIVOCP_CORE_REPO` / `RIVOCP_AGENT_REPO` variables.
+  - Integrated automatic **Go Agent (`rivocpd`)** installation (`--daemon=go|php|both`, default `go`) downloading prebuilt static `linux/amd64` or `linux/arm64` binaries from `RivoCP/agent` (with automatic `go build` fallback) + hardened `/etc/systemd/system/rivocpd.service` & `/etc/rivocpd/config.json`.
+  - Integrated automatic **RivoCP Panel v2 (Laravel + Filament 5)** deployment (`--no-panel` to skip): applies `install/sql/fork/*.sql` migrations, installs Composer if missing, generates `.env`, runs `composer install --no-dev`, `artisan key:generate`, and `filament:optimize`.
+  - Added **Hybrid Webserver Mode (`--use-hybrid`)** installing both NGINX (HTTP/2+3 QUIC frontend) and Apache2 (backend), dropped legacy `mod_python`/`mod_passenger`, changed default PHP versions from 12 EOL versions to modern `8.3,8.4` (`7.4–8.5` selectable), and added graceful `stable` → `main` tarball fallback when no GitHub release asset exists yet.
 - Split out from `RivoCP/rivocp` (commit `bfcea5a`) into dedicated `RivoCP/autoinstaller` repository.
 - Included `cloudflare-worker/` (`get.rivocp.com` bootstrapper) directly in the installer repository.
 - Added GitHub Actions CI (`quality.yml`) with PHP 8.2–8.5 syntax lint, ShellCheck, and installer security audit (HTTPS-only downloads, no `apt-key`).
