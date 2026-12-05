@@ -202,7 +202,7 @@ run_tui_wizard() {
 	local EXTRAS
 	EXTRAS=$("$TUI_BIN" --backtitle "RivoCP AutoInstaller — Interactive Setup" \
 		--title "5/5 Komponenten & Extras (Leertaste = Auswahl)" \
-		--checklist "Zusätzliche Module auswählen:" 17 74 8 \
+		--checklist "Zusätzliche Module auswählen:" 16 74 7 \
 		"panel"     "RivoCP Panel v2 (Laravel + Filament 5)" ON \
 		"firewall"  "UFW Firewall verwalten" ON \
 		"pma"       "phpMyAdmin installieren" ON \
@@ -210,12 +210,11 @@ run_tui_wizard() {
 		"ftp"       "Pure-FTPd (FTPS TLS=2)" ON \
 		"jailkit"   "Jailkit SSH-Chroot" ON \
 		"quota"     "Dateisystem-Quota aktivieren" OFF \
-		"monit"     "Monit Service-Überwachung" OFF \
 		3>&1 1>&2 2>&3 < /dev/tty) || fail "Installation vom Benutzer abgebrochen."
 
 	clear 2>/dev/null || true
 
-	# Translate wizard selections into CLI flags
+	# Translate wizard selections into CLI flags (set -e safe, works with quoted or unquoted dialog/whiptail output)
 	case "$ROLE" in
 		master) ROLE_ARGS+=(--no-mail --no-dns --no-local-dns --no-ftp --no-roundcube --no-quota) ;;
 		web)    ROLE_ARGS+=(--no-mail --no-dns --no-local-dns --no-roundcube) ;;
@@ -225,19 +224,25 @@ run_tui_wizard() {
 		dns)    ROLE_ARGS+=(--no-web --no-mail --no-ftp --no-roundcube --no-pma --no-quota --no-panel) ;;
 	esac
 
-	[ "$WEB_MODE" = "hybrid" ] && FORWARD_ARGS+=(--use-hybrid)
-	[ "$WEB_MODE" = "nginx" ]  && FORWARD_ARGS+=(--use-nginx)
-	[ "$WEB_MODE" != "none" ]  && FORWARD_ARGS+=("--use-php=${PHP_VERS}")
+	if [ "$WEB_MODE" = "hybrid" ]; then
+		FORWARD_ARGS+=(--use-hybrid)
+	elif [ "$WEB_MODE" = "nginx" ]; then
+		FORWARD_ARGS+=(--use-nginx)
+	fi
+	if [ "$WEB_MODE" != "none" ]; then
+		FORWARD_ARGS+=("--use-php=${PHP_VERS}")
+	fi
 	FORWARD_ARGS+=("--ids=${IDS_MODE}" "--lang=de")
 
-	echo "$EXTRAS" | grep -q '"panel"'     || FORWARD_ARGS+=(--no-panel)
-	echo "$EXTRAS" | grep -q '"firewall"'  || FORWARD_ARGS+=(--no-firewall)
-	echo "$EXTRAS" | grep -q '"pma"'       || FORWARD_ARGS+=(--no-pma)
-	echo "$EXTRAS" | grep -q '"roundcube"' || FORWARD_ARGS+=(--no-roundcube)
-	echo "$EXTRAS" | grep -q '"ftp"'       || FORWARD_ARGS+=(--no-ftp)
-	echo "$EXTRAS" | grep -q '"jailkit"'   || FORWARD_ARGS+=(--no-jailkit)
-	echo "$EXTRAS" | grep -q '"quota"'     || FORWARD_ARGS+=(--no-quota)
-	echo "$EXTRAS" | grep -q '"monit"'     && FORWARD_ARGS+=(--monit)
+	local EXTRAS_NORM=" $(echo "$EXTRAS" | tr -d '"' | tr '\n' ' ') "
+	case "$EXTRAS_NORM" in *" panel "*)     ;; *) FORWARD_ARGS+=(--no-panel) ;; esac
+	case "$EXTRAS_NORM" in *" firewall "*)  ;; *) FORWARD_ARGS+=(--no-firewall) ;; esac
+	case "$EXTRAS_NORM" in *" pma "*)       ;; *) FORWARD_ARGS+=(--no-pma) ;; esac
+	case "$EXTRAS_NORM" in *" roundcube "*) ;; *) FORWARD_ARGS+=(--no-roundcube) ;; esac
+	case "$EXTRAS_NORM" in *" ftp "*)       ;; *) FORWARD_ARGS+=(--no-ftp) ;; esac
+	case "$EXTRAS_NORM" in *" jailkit "*)   ;; *) FORWARD_ARGS+=(--no-jailkit) ;; esac
+	case "$EXTRAS_NORM" in *" quota "*)     ;; *) FORWARD_ARGS+=(--no-quota) ;; esac
+	return 0
 }
 
 if [ $# -eq 0 ] && { [ -t 0 ] || [ -r /dev/tty ]; }; then
