@@ -288,9 +288,20 @@ class RivoCPDebianOS extends RivoCPBaseOS {
 
 		RivoCPLog::info('Adding PHP-FPM systemd override for RivoCP.', true);
 
-		$override_content = "[Service]\nReadWritePaths=/usr/local/ispconfig/interface/temp\n";
+		$override_content = "[Service]\nReadWritePaths=/usr/local/ispconfig/interface/temp /usr/local/ispconfig/panel/storage /usr/local/ispconfig/panel/bootstrap/cache\n";
 
-		foreach($php_versions as $curver) {
+		$all_versions = is_array($php_versions) ? $php_versions : array();
+		$installed_fpm = glob('/etc/php/*/fpm');
+		if(is_array($installed_fpm)) {
+			foreach($installed_fpm as $fpm_dir) {
+				$ver = basename(dirname($fpm_dir));
+				if($ver !== '' && !in_array($ver, $all_versions, true)) {
+					$all_versions[] = $ver;
+				}
+			}
+		}
+
+		foreach($all_versions as $curver) {
 			$override_dir = '/etc/systemd/system/php' . $curver . '-fpm.service.d';
 			if(!is_dir($override_dir)) {
 				mkdir($override_dir, 0755, true);
@@ -299,6 +310,9 @@ class RivoCPDebianOS extends RivoCPBaseOS {
 		}
 
 		$this->exec('systemctl daemon-reload 2>&1');
+		foreach($all_versions as $curver) {
+			$this->exec('systemctl is-active php' . $curver . '-fpm >/dev/null 2>&1 && systemctl restart php' . $curver . '-fpm 2>&1 || true');
+		}
 	}
 
 	protected function installPHPMyAdmin($mysql_root_pw) {
@@ -2537,10 +2551,16 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 				mkdir('/etc/nginx/snippets', 0755, true);
 			}
 			$php_sock = '/run/php/php-fpm.sock';
-			if(!file_exists($php_sock)) {
-				$socks = glob('/run/php/php*-fpm.sock');
-				if(is_array($socks) && !empty($socks)) {
-					rsort($socks);
+			$socks = glob('/run/php/php*-fpm.sock');
+			if(is_array($socks) && !empty($socks)) {
+				rsort($socks);
+				foreach($socks as $cand) {
+					if(preg_match('/php([0-9.]+)-fpm\.sock$/', $cand, $m) && is_file('/etc/php/' . $m[1] . '/fpm/pool.d/www.conf')) {
+						$php_sock = $cand;
+						break;
+					}
+				}
+				if($php_sock === '/run/php/php-fpm.sock') {
 					$php_sock = $socks[0];
 				}
 			}
@@ -2698,16 +2718,19 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		$env_file = $panel_dir . '/.env';
 		if(!is_file($env_file) && is_file($panel_dir . '/.env.example')) {
 			$env_content = file_get_contents($panel_dir . '/.env.example');
-			$env_content = preg_replace('/^APP_NAME=.*$/m', 'APP_NAME="RivoCP"', $env_content);
-			$env_content = preg_replace('/^APP_ENV=.*$/m', 'APP_ENV=production', $env_content);
-			$env_content = preg_replace('/^APP_DEBUG=.*$/m', 'APP_DEBUG=false', $env_content);
-			$env_content = preg_replace('/^APP_URL=.*$/m', 'APP_URL=https://' . $host_name . ':8080', $env_content);
-			$env_content = preg_replace('/^DB_CONNECTION=.*$/m', 'DB_CONNECTION=mariadb', $env_content);
-			$env_content = preg_replace('/^DB_HOST=.*$/m', 'DB_HOST=127.0.0.1', $env_content);
-			$env_content = preg_replace('/^DB_PORT=.*$/m', 'DB_PORT=3306', $env_content);
-			$env_content = preg_replace('/^DB_DATABASE=.*$/m', 'DB_DATABASE=' . $db_name, $env_content);
-			$env_content = preg_replace('/^DB_USERNAME=.*$/m', 'DB_USERNAME=' . $db_user, $env_content);
-			$env_content = preg_replace('/^DB_PASSWORD=.*$/m', 'DB_PASSWORD="' . str_replace('"', '\\"', $db_pass) . '"', $env_content);
+			$env_content = preg_replace('/^#?\s*APP_NAME=.*$/m', 'APP_NAME="RivoCP"', $env_content);
+			$env_content = preg_replace('/^#?\s*APP_ENV=.*$/m', 'APP_ENV=production', $env_content);
+			$env_content = preg_replace('/^#?\s*APP_DEBUG=.*$/m', 'APP_DEBUG=false', $env_content);
+			$env_content = preg_replace('/^#?\s*APP_URL=.*$/m', 'APP_URL=https://' . $host_name . ':8080', $env_content);
+			$env_content = preg_replace('/^#?\s*DB_CONNECTION=.*$/m', 'DB_CONNECTION=mariadb', $env_content);
+			$env_content = preg_replace('/^#?\s*DB_HOST=.*$/m', 'DB_HOST=127.0.0.1', $env_content);
+			$env_content = preg_replace('/^#?\s*DB_PORT=.*$/m', 'DB_PORT=3306', $env_content);
+			$env_content = preg_replace('/^#?\s*DB_DATABASE=.*$/m', 'DB_DATABASE=' . $db_name, $env_content);
+			$env_content = preg_replace('/^#?\s*DB_USERNAME=.*$/m', 'DB_USERNAME=' . $db_user, $env_content);
+			$env_content = preg_replace('/^#?\s*DB_PASSWORD=.*$/m', 'DB_PASSWORD="' . str_replace('"', '\\"', $db_pass) . '"', $env_content);
+			$env_content = preg_replace('/^#?\s*SESSION_DRIVER=.*$/m', 'SESSION_DRIVER=file', $env_content);
+			$env_content = preg_replace('/^#?\s*CACHE_STORE=.*$/m', 'CACHE_STORE=file', $env_content);
+			$env_content = preg_replace('/^#?\s*QUEUE_CONNECTION=.*$/m', 'QUEUE_CONNECTION=sync', $env_content);
 			file_put_contents($env_file, $env_content);
 			chmod($env_file, 0640);
 		}
