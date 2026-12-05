@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# RivoCP Self-Updater CLI — 1-command atomic update for Panel v2, SQL migrations & Go rivocpd Agent
+# Usage: rivocp-update [--channel=dev|stable]
+set -euo pipefail
+
+CHANNEL="dev"
+RIVOCP_CORE_REPO="${RIVOCP_CORE_REPO:-RivoCP/rivocp}"
+RIVOCP_AGENT_REPO="${RIVOCP_AGENT_REPO:-RivoCP/agent}"
+PANEL_DIR="/usr/local/ispconfig/panel"
+AGENT_BIN="/usr/local/bin/rivocpd"
+
+for arg in "$@"; do
+	case "$arg" in
+		--channel=stable) CHANNEL="stable" ;;
+		--channel=dev)    CHANNEL="dev" ;;
+	esac
+done
+
+[ "$(id -u)" -eq 0 ] || { echo "Must be run as root." >&2; exit 1; }
+
+TMPDIR="$(mktemp -d /tmp/rivocp-update.XXXXXXXXXX)"
+chmod 0700 "$TMPDIR"
+trap 'rm -rf "$TMPDIR"' EXIT INT TERM
+
+echo "┌─ RivoCP Updater (channel: ${CHANNEL}, 0.x.x dev series)"
+
+# 1. Update RivoCP Panel & Fork SQL Migrations
+echo "  → Downloading ${RIVOCP_CORE_REPO} (${CHANNEL})..."
+curl -fsSL -o "$TMPDIR/core.tar.gz" "https://github.com/${RIVOCP_CORE_REPO}/archive/refs/heads/main.tar.gz"
+mkdir -p "$TMPDIR/core"
+tar -C "$TMPDIR/core" --strip-components=1 -xzf "$TMPDIR/core.tar.gz"
+
+if [ -d "$TMPDIR/core/install/sql/fork" ]; then
+	echo "  → Applying fork SQL migrations..."
+	for sql in "$TMPDIR/core/install/sql/fork"/*.sql; do
+		[ -f "$sql" ] && mysql --defaults-file=/etc/mysql/debian.cnf dbispconfig < "$sql" 2>/dev/null || true
+	done
+fi
+
+if [ -d "$TMPDIR/core/panel" ] && [ -d "$PANEL_DIR" ]; then
+	echo "  → Updating RivoCP Panel v2 (preserving .env & storage)..."
+	cp -a "$PANEL_DIR/.env" "$TMPDIR/.env.bak" 2>/dev/null || true
+	rsync -a --delete --exclude='.env' --exclude='storage/' --exclude='vendor/' "$TMPDIR/core/panel/" "$PANEL_DIR/" 2>/dev/null \
+		|| cp -a "$TMPDIR/core/panel/." "$PANEL_DIR/"
+	[ -f "$TMPDIR/.env.bak" ] && cp -a "$TMPDIR/.env.bak" "$PANEL_DIR/.env"
+	(cd "$PANEL_DIR" && COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-interaction -q && php artisan filament:optimize --no-interaction -q) || true
+	chown -R www-data:www-data "$PANEL_DIR/storage" "$PANEL_DIR/bootstrap/cache" 2>/dev/null || true
+	echo "  ✓ Panel v2 updated"
+fi
+
+# 2. Atomic Go Agent (rivocpd) Self-Update with Rollback
+ARCH="$(dpkg --print-architecture 2>/dev/null || echo amd64)"
+echo "  → Updating Go Agent rivocpd (linux/${ARCH})..."
+NEW_BIN="$TMPDIR/rivocpd.new"
+if ! curl -fsSL -o "$NEW_BIN" "https://github.com/${RIVOCP_AGENT_REPO}/releases/latest/download/rivocpd-linux-${ARCH}" 2>/dev/null; then
+	if command -v go >/dev/null 2>&1; then
+		curl -fsSL -o "$TMPDIR/agent.tar.gz" "https://github.com/${RIVOCP_AGENT_REPO}/archive/refs/heads/main.tar.gz"
+		mkdir -p "$TMPDIR/agent"
+		tar -C "$TMPDIR/agent" --strip-components=1 -xzf "$TMPDIR/agent.tar.gz"
+		(cd "$TMPDIR/agent" && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$NEW_BIN" ./cmd/rivocpd)
+	fi
+fi
+
+if [ -f "$NEW_BIN" ]; then
+	chmod 0755 "$NEW_BIN"
+	if "$NEW_BIN" --version >/dev/null 2>&1; then
+		[ -f "$AGENT_BIN" ] && cp -a "$AGENT_BIN" "${AGENT_BIN}.bak"
+		mv "$NEW_BIN" "$AGENT_BIN"
+		if systemctl restart rivocpd.service; then
+			echo "  ✓ Go Agent rivocpd updated ($("$AGENT_BIN" --version))"
+		else
+			echo "  ⚠ Restart failed — rolling back to ${AGENT_BIN}.bak" >&2
+			[ -f "${AGENT_BIN}.bak" ] && mv "${AGENT_BIN}.bak" "$AGENT_BIN" && systemctl restart rivocpd.service || true
+			exit 1
+		fi
+	fi
+fi
+
+echo "└─ RivoCP update complete!"

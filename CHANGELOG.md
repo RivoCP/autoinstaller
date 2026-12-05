@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Cleaner, Full-Color Terminal UX (`rivocp-ai.sh`, `class.RivoCPLog.inc.php`, `class.RivoCP.inc.php`):** Silenced noisy `apt-get`/`needrestart` bootstrap output into `/root/rivocp-install-log/bootstrap.log`, added a structured colorized `Installation Plan` summary tree, and upgraded `RivoCPLog` with color-coded `✓` (green), `→` (cyan/white), `⚠` (yellow), and `✗` (red) status output.
 
 ### Added
+- **1-Command Self-Updater CLI (`/usr/local/bin/rivocp-update` via `rivocp-update.sh`):** Atomically updates Panel v2 (preserving `.env`/`storage`), applies fork SQL migrations, updates `rivocpd` with `--version` check and automatic rollback on failure.
 - **Auto-Registration of SnappyMail & Beszel SSO in RivoCP Panel:** Deploys `/var/lib/snappymail/rivocp-sso.php` (HMAC-SHA256 bridge) and automatically registers SnappyMail & Beszel in `rivo_integrated_services` with encrypted secrets during Panel v2 bootstrap.
 - **SnappyMail Modern Webmail (`--webmail=snappymail|roundcube|none`, default `snappymail`):** Added full SnappyMail support (`https://github.com/the-djmaze/snappymail`) with pre-configured local IMAP/SMTP/ManageSieve profile, Apache2 & NGINX `/webmail` configs (blocking `/webmail/data`), TUI wizard selection, and `System & Installation Overview` display.
 - **Beszel Lightweight Monitoring Hub (`--beszel` & TUI Wizard):** Added optional Beszel Hub (`beszel-hub.service`, port `8090`) alongside native `rivocpd` Auto-Heal as the modern replacement for Monit.

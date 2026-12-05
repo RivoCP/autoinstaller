@@ -2785,6 +2785,12 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 
 		$this->exec('systemctl daemon-reload && systemctl enable --now rivocpd.service 2>&1');
 
+		// Install /usr/local/bin/rivocp-update CLI for 1-command updates
+		if(is_file(APP_DIR . '/rivocp-update.sh')) {
+			copy(APP_DIR . '/rivocp-update.sh', '/usr/local/bin/rivocp-update');
+			chmod('/usr/local/bin/rivocp-update', 0755);
+		}
+
 		// Disable legacy PHP daemon crons so Go rivocpd is the sole provisioning daemon
 		$this->exec('crontab -l 2>/dev/null | grep -v "/usr/local/ispconfig/server/server.sh" | grep -v "/usr/local/ispconfig/server/cron.sh" | crontab - 2>/dev/null || true');
 		$this->exec('rm -f /etc/cron.d/ispconfig /etc/systemd/system/rivocp-daemon.service 2>/dev/null || true');
