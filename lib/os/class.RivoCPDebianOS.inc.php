@@ -2489,6 +2489,28 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 
 		$this->exec('chown -R www-data:www-data ' . escapeshellarg($install_dir) . ' && chmod 0750 ' . escapeshellarg($data_dir));
 
+		// Deploy HMAC-SHA256 SSO bridge for 1-click RivoCP Panel -> SnappyMail login
+		if(!is_dir('/etc/rivocpd')) {
+			mkdir('/etc/rivocpd', 0750, true);
+		}
+		$sso_key_file = '/etc/rivocpd/snappymail-sso.key';
+		if(!is_file($sso_key_file)) {
+			file_put_contents($sso_key_file, bin2hex(random_bytes(32)));
+			chmod($sso_key_file, 0640);
+			$this->exec('chown root:www-data ' . escapeshellarg($sso_key_file));
+		}
+		$bridge = "<?php\n"
+			. "// Managed by RivoCP AutoInstaller — HMAC-SHA256 SnappyMail SSO Bridge\n"
+			. "\$secret = trim((string) @file_get_contents('/etc/rivocpd/snappymail-sso.key'));\n"
+			. "\$raw = (string) (\$_GET['rivocp_sso'] ?? '');\n"
+			. "\$sig = (string) (\$_GET['sig'] ?? '');\n"
+			. "if (\$secret === '' || \$raw === '' || !hash_equals(hash_hmac('sha256', \$raw, \$secret), \$sig)) { http_response_code(403); exit('Invalid SSO signature'); }\n"
+			. "\$data = json_decode((string) base64_decode(strtr(\$raw, '-_', '+/'), true), true);\n"
+			. "if (!is_array(\$data) || (int) (\$data['exp'] ?? 0) < time() || empty(\$data['email'])) { http_response_code(403); exit('Expired SSO token'); }\n"
+			. "header('Location: ./?sso=' . rawurlencode((string) \$data['email']));\n";
+		file_put_contents($install_dir . '/rivocp-sso.php', $bridge);
+		chmod($install_dir . '/rivocp-sso.php', 0644);
+
 		// Apache2 alias configuration
 		if(is_dir('/etc/apache2/conf-available')) {
 			$apache_conf = "# Managed by RivoCP AutoInstaller — SnappyMail\n"
@@ -2662,6 +2684,25 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			. ' && php artisan filament:optimize --no-interaction 2>&1 || true'
 			. ' && chown -R www-data:www-data ' . escapeshellarg($panel_dir . '/storage') . ' ' . escapeshellarg($panel_dir . '/bootstrap/cache');
 		$this->exec($cmd);
+
+		// Auto-register SnappyMail & Beszel inside RivoCP Panel with encrypted SSO secrets
+		$register_script = '';
+		if(RivoCP::getWebmailClient() === 'snappymail') {
+			$sm_url = 'https://' . $host_name . '/webmail';
+			$register_script .= '$s = App\Models\IntegratedService::firstOrNew(["server_id"=>1,"service_key"=>"snappymail"]); '
+				. '$s->base_url = ' . var_export($sm_url, true) . '; $s->enabled = "y"; $s->embed_in_panel = "n"; '
+				. '$k = trim((string) @file_get_contents("/etc/rivocpd/snappymail-sso.key")); '
+				. 'if ($k !== "") { $s->setPlainSecret($k); } $s->save(); ';
+		}
+		if(RivoCP::wantsBeszel()) {
+			$bz_url = 'http://' . $host_name . ':8090';
+			$register_script .= '$b = App\Models\IntegratedService::firstOrNew(["server_id"=>1,"service_key"=>"beszel"]); '
+				. '$b->base_url = ' . var_export($bz_url, true) . '; $b->enabled = "y"; $b->embed_in_panel = "y"; '
+				. 'if (empty($b->sso_secret_encrypted)) { $b->setPlainSecret(bin2hex(random_bytes(32))); } $b->save(); ';
+		}
+		if($register_script !== '') {
+			$this->exec('cd ' . escapeshellarg($panel_dir) . ' && php artisan tinker --execute=' . escapeshellarg($register_script) . ' >/dev/null 2>&1 || true');
+		}
 	}
 
 	/**
