@@ -33,7 +33,7 @@ fail() { printf "  %s✗%s %s\n" "$C_RED" "$C_RESET" "$*" >&2; exit 1; }
 
 printf "\n%s╔══════════════════════════════════════════════════════════════╗%s\n" "$C_CYAN$C_BOLD" "$C_RESET"
 printf "%s║             RivoCP AutoInstaller (Modern Edition)            ║%s\n" "$C_CYAN$C_BOLD" "$C_RESET"
-printf "%s║   Panel v2 (Filament 5) • Go rivocpd Agent • Multi-Server   ║%s\n" "$C_CYAN$C_BOLD" "$C_RESET"
+printf "%s║   Panel v2 (Filament 5) • Go rivocpd Agent • Multi-Server    ║%s\n" "$C_CYAN$C_BOLD" "$C_RESET"
 printf "%s╚══════════════════════════════════════════════════════════════╝%s\n\n" "$C_CYAN$C_BOLD" "$C_RESET"
 
 # 1. Pre-flight system checks
