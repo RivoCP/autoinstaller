@@ -2562,8 +2562,10 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			if(is_file('/etc/nginx/sites-available/default')) {
 				$def_vhost = file_get_contents('/etc/nginx/sites-available/default');
 				if($def_vhost !== false && strpos($def_vhost, 'snippets/snappymail.conf') === false) {
-					$def_vhost = preg_replace('/\}\s*$/', "\n\tinclude snippets/snappymail.conf;\n}\n", $def_vhost, 1);
-					file_put_contents('/etc/nginx/sites-available/default', $def_vhost);
+					if(preg_match('/^\s*server_name\s+[^;]+;/m', $def_vhost)) {
+						$def_vhost = preg_replace('/^(\s*server_name\s+[^;]+;)/m', "$1\n\tinclude snippets/snappymail.conf;", $def_vhost, 1);
+						file_put_contents('/etc/nginx/sites-available/default', $def_vhost);
+					}
 				}
 			}
 		}
