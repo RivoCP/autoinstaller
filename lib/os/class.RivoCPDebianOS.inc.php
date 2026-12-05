@@ -2241,8 +2241,8 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 					. ' && cd ' . escapeshellarg($tmpdir)
 					. ' && wget -q' . $auth_header . ' -O rivocp.tar.gz ' . escapeshellarg($main_url) . ' >/dev/null 2>&1'
 					. ' && tar --strip-components=1 -xzf rivocp.tar.gz'
+					. ' && (cd install && php -q install.php ' . $ai_argument . ' 2>&1)'
 					. $stage_extras
-					. ' && cd install && php -q install.php ' . $ai_argument . ' 2>&1'
 					. ' ; EXIT_CODE=$?; cd /tmp; rm -rf ' . escapeshellarg($tmpdir) . ' 2>&1; exit $EXIT_CODE';
 			} else {
 				// Try verified latest GitHub release first; gracefully fall back to main branch if no release tarball exists yet.
@@ -2259,8 +2259,8 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 					. 'wget -q' . $auth_header . ' -O rivocp.tar.gz ' . escapeshellarg($main_url) . ' >/dev/null 2>&1 '
 					. '&& tar --strip-components=1 -xzf rivocp.tar.gz; '
 					. 'fi'
+					. ' && (cd install && php -q install.php ' . $ai_argument . ' 2>&1)'
 					. $stage_extras
-					. ' && cd install && php -q install.php ' . $ai_argument . ' 2>&1'
 					. ' ; EXIT_CODE=$?; cd /tmp; rm -rf ' . escapeshellarg($tmpdir) . ' 2>&1; exit $EXIT_CODE';
 			}
 		}
