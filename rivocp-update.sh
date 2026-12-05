@@ -30,10 +30,11 @@ curl -fsSL -o "$TMPDIR/core.tar.gz" "https://github.com/${RIVOCP_CORE_REPO}/arch
 mkdir -p "$TMPDIR/core"
 tar -C "$TMPDIR/core" --strip-components=1 -xzf "$TMPDIR/core.tar.gz"
 
+DB_NAME="$(php -r 'if (is_file("/usr/local/ispconfig/server/lib/config.inc.php")) { include "/usr/local/ispconfig/server/lib/config.inc.php"; echo $conf["db_database"] ?? "dbrivocp"; } else { echo "dbrivocp"; }' 2>/dev/null || echo dbrivocp)"
 if [ -d "$TMPDIR/core/install/sql/fork" ]; then
-	echo "  → Applying fork SQL migrations..."
+	echo "  → Applying fork SQL migrations to ${DB_NAME}..."
 	for sql in "$TMPDIR/core/install/sql/fork"/*.sql; do
-		[ -f "$sql" ] && mysql --defaults-file=/etc/mysql/debian.cnf dbispconfig < "$sql" 2>/dev/null || true
+		[ -f "$sql" ] && mysql --defaults-file=/etc/mysql/debian.cnf "$DB_NAME" < "$sql" 2>/dev/null || true
 	done
 fi
 
@@ -44,7 +45,10 @@ if [ -d "$TMPDIR/core/panel" ] && [ -d "$PANEL_DIR" ]; then
 		|| cp -a "$TMPDIR/core/panel/." "$PANEL_DIR/"
 	[ -f "$TMPDIR/.env.bak" ] && cp -a "$TMPDIR/.env.bak" "$PANEL_DIR/.env"
 	(cd "$PANEL_DIR" && COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-interaction -q && php artisan filament:optimize --no-interaction -q) || true
-	chown -R www-data:www-data "$PANEL_DIR/storage" "$PANEL_DIR/bootstrap/cache" 2>/dev/null || true
+	PANEL_OWNER="www-data:www-data"
+	id ispconfig >/dev/null 2>&1 && PANEL_OWNER="ispconfig:ispconfig"
+	chown -R "$PANEL_OWNER" "$PANEL_DIR/storage" "$PANEL_DIR/bootstrap/cache" 2>/dev/null || true
+	[ -f "$PANEL_DIR/.env" ] && chown "$PANEL_OWNER" "$PANEL_DIR/.env" && chmod 0640 "$PANEL_DIR/.env" 2>/dev/null || true
 	echo "  ✓ Panel v2 updated"
 fi
 

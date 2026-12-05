@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Upgraded branding assets ([`.github/assets/logo.png`](.github/assets/logo.png), [`.github/assets/logo.svg`](.github/assets/logo.svg), [`.github/assets/social-banner.png`](.github/assets/social-banner.png)) to the new RivoCP flowing-R multi-server cluster identity (< 1 MB).
 
 ### Changed
+- **Default Database Renamed to `dbrivocp`:** Updated `autoinstall.ini`, `installRivoCPPanel()`, and `rivocp-update.sh` to use `dbrivocp` by default while reading `$conf['db_database']` dynamically for backwards-compatibility.
 - **Animated Braille Spinner & Visual ANSI Progress Bar (`rivocp-ai.sh`, `class.RivoCPLog.inc.php`):** Added a live Braille spinner (`⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏`) with elapsed timer for bootstrap operations and a colored `[█████████░░░░░░░░░] 50%` progress bar on every installation phase header.
 - **Compact 1-Line Package Summaries, 6-Phase Dividers & Final Summary Box (`class.RivoCPLog.inc.php`, `class.RivoCPDebianOS.inc.php`):** Replaced verbose 60-package terminal walls with crisp 1-line summaries (`Installing 58 packages: ... (+54 more)` + duration in seconds), added 6 colorized `[1/6]`–`[6/6]` phase headers, and added a bordered green completion summary box with Panel, Webmail, and Beszel URLs.
 - **Go Agent (`rivocpd`) Sole Standard Daemon:** Removed `--daemon=php|both` option and the Daemon wizard step (now a streamlined 5-step TUI wizard); `rivocpd` is always installed and legacy PHP daemon crons (`server.sh`/`cron.sh`) are automatically disabled.
@@ -23,6 +24,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Beszel Lightweight Monitoring Hub (`--beszel` & TUI Wizard):** Added optional Beszel Hub (`beszel-hub.service`, port `8090`) alongside native `rivocpd` Auto-Heal as the modern replacement for Monit.
 
 ### Fixed
+- **CrowdSec Port 8080 Conflict, Panel v2 Vhost & SnappyMail Socket (`class.RivoCPDebianOS.inc.php`, `rivocp-update.sh`):**
+  - Reconfigured CrowdSec LAPI (`config.yaml`, `local_api_credentials.yaml`, and `crowdsec-firewall-bouncer.yaml`) from `127.0.0.1:8080` to `127.0.0.1:8085` so port `8080` stays free for RivoCP Panel.
+  - Configured NGINX/Apache `:8080` vhost to serve RivoCP Panel v2 (`/usr/local/ispconfig/panel/public`) with `try_files`, `TLSv1.2`/`TLSv1.3`, `http2 on;`, and `ispconfig:ispconfig` ownership for `.env`, `storage/`, and `bootstrap/cache/`.
+  - Auto-detected the active PHP-FPM socket for SnappyMail NGINX `/webmail` and included `snippets/snappymail.conf` in the default NGINX vhost.
 - **Hybrid Mode & Clean `autoinstall.ini` Fixes (`class.RivoCPDebianOS.inc.php`):** Enabled Apache2 modules (`mpm_event`/`proxy_fcgi`/`httpoxy.conf`), `phpmyadmin.conf`, and NGINX Roundcube permissions in `ISPC_WEBSERVER_HYBRID` mode, and stripped leading tab indentation from generated `autoinstall.ini` sections.
 - **Safe `PXBashColor` Fallback in `RivoCPLog`:** Prevented `unknown tag: ENTER` exceptions when logging raw installer stdout containing `<...>` placeholders and printed `install.php` failure tails cleanly to `STDERR`.
 

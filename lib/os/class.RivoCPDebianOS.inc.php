@@ -2135,7 +2135,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 				. "mysql_port=3306\n"
 				. "mysql_root_user=root\n"
 				. 'mysql_root_password=' . $mysql_root_pw . "\n"
-				. "mysql_database=dbispconfig\n"
+				. "mysql_database=dbrivocp\n"
 				. "mysql_charset=utf8mb4\n"
 				. 'http_server=' . (RivoCP::$WEBSERVER === ISPC_WEBSERVER_APACHE ? 'apache' : 'nginx') . "\n"
 				. "ispconfig_port=8080\n"
@@ -2536,6 +2536,14 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			if(!is_dir('/etc/nginx/snippets')) {
 				mkdir('/etc/nginx/snippets', 0755, true);
 			}
+			$php_sock = '/run/php/php-fpm.sock';
+			if(!file_exists($php_sock)) {
+				$socks = glob('/run/php/php*-fpm.sock');
+				if(is_array($socks) && !empty($socks)) {
+					rsort($socks);
+					$php_sock = $socks[0];
+				}
+			}
 			$nginx_conf = "# Managed by RivoCP AutoInstaller — SnappyMail\n"
 				. "location ^~ /webmail/data {\n"
 				. "    deny all;\n"
@@ -2547,10 +2555,17 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 				. "    location ~ \\.php$ {\n"
 				. "        include fastcgi_params;\n"
 				. "        fastcgi_param SCRIPT_FILENAME \$request_filename;\n"
-				. "        fastcgi_pass unix:/run/php/php-fpm.sock;\n"
+				. "        fastcgi_pass unix:" . $php_sock . ";\n"
 				. "    }\n"
 				. "}\n";
 			file_put_contents('/etc/nginx/snippets/snappymail.conf', $nginx_conf);
+			if(is_file('/etc/nginx/sites-available/default')) {
+				$def_vhost = file_get_contents('/etc/nginx/sites-available/default');
+				if($def_vhost !== false && strpos($def_vhost, 'snippets/snappymail.conf') === false) {
+					$def_vhost = preg_replace('/\}\s*$/', "\n\tinclude snippets/snappymail.conf;\n}\n", $def_vhost, 1);
+					file_put_contents('/etc/nginx/sites-available/default', $def_vhost);
+				}
+			}
 		}
 
 		RivoCPLog::info('SnappyMail webmail configured at https://' . $host_name . '/webmail', true);
@@ -2624,10 +2639,24 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			$collections[] = 'crowdsecurity/dovecot';
 		}
 
+		// Move CrowdSec LAPI off port 8080 (reserved for RivoCP Panel) to 127.0.0.1:8085
+		foreach(array(
+			'/etc/crowdsec/config.yaml',
+			'/etc/crowdsec/local_api_credentials.yaml',
+			'/etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml'
+		) as $cs_file) {
+			if(is_file($cs_file)) {
+				$cs_cfg = file_get_contents($cs_file);
+				if($cs_cfg !== false && strpos($cs_cfg, '127.0.0.1:8080') !== false) {
+					file_put_contents($cs_file, str_replace('127.0.0.1:8080', '127.0.0.1:8085', $cs_cfg));
+				}
+			}
+		}
+
 		$this->exec('cscli collections install ' . implode(' ', array_map('escapeshellarg', $collections)) . ' >/dev/null 2>&1 || true');
-		$this->exec('systemctl enable --now crowdsec >/dev/null 2>&1 || true');
-		$this->exec('systemctl enable --now crowdsec-firewall-bouncer >/dev/null 2>&1 || true');
-		RivoCPLog::info('CrowdSec IDS & firewall bouncer configured.', true);
+		$this->exec('systemctl enable crowdsec >/dev/null 2>&1 && systemctl restart crowdsec >/dev/null 2>&1 || true');
+		$this->exec('systemctl enable crowdsec-firewall-bouncer >/dev/null 2>&1 && systemctl restart crowdsec-firewall-bouncer >/dev/null 2>&1 || true');
+		RivoCPLog::info('CrowdSec IDS & firewall bouncer configured (LAPI on 127.0.0.1:8085).', true);
 	}
 
 	/**
@@ -2637,7 +2666,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		$panel_dir = '/usr/local/ispconfig/panel';
 		$fork_sql_dir = '/usr/local/ispconfig/install-fork-sql';
 		$ispc_config = RivoCPConnector::getLocalConfig();
-		$db_name = ($ispc_config && !empty($ispc_config['db_database'])) ? $ispc_config['db_database'] : 'dbispconfig';
+		$db_name = ($ispc_config && !empty($ispc_config['db_database'])) ? $ispc_config['db_database'] : 'dbrivocp';
 		$db_user = ($ispc_config && !empty($ispc_config['db_user'])) ? $ispc_config['db_user'] : 'ispconfig';
 		$db_pass = ($ispc_config && !empty($ispc_config['db_password'])) ? $ispc_config['db_password'] : '';
 
@@ -2681,13 +2710,77 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			chmod($env_file, 0640);
 		}
 
+		$panel_owner = ($this->exec('id ispconfig >/dev/null 2>&1') !== false) ? 'ispconfig:ispconfig' : 'www-data:www-data';
 		$cmd = 'cd ' . escapeshellarg($panel_dir)
 			. ' && COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-interaction 2>&1'
 			. ' && php artisan key:generate --force --no-interaction 2>&1'
 			. ' && php artisan storage:link --no-interaction 2>&1 || true'
 			. ' && php artisan filament:optimize --no-interaction 2>&1 || true'
-			. ' && chown -R www-data:www-data ' . escapeshellarg($panel_dir . '/storage') . ' ' . escapeshellarg($panel_dir . '/bootstrap/cache');
+			. ' && chown -R ' . escapeshellarg($panel_owner) . ' ' . escapeshellarg($panel_dir . '/storage') . ' ' . escapeshellarg($panel_dir . '/bootstrap/cache')
+			. ' && chown ' . escapeshellarg($panel_owner) . ' ' . escapeshellarg($env_file) . ' && chmod 0640 ' . escapeshellarg($env_file);
 		$this->exec($cmd);
+
+		// Point Panel :8080 vhost to Laravel + Filament 5 Panel v2 (/usr/local/ispconfig/panel/public)
+		if(is_file($panel_dir . '/vendor/autoload.php') && is_file('/etc/nginx/sites-available/ispconfig.vhost')) {
+			$existing = (string) @file_get_contents('/etc/nginx/sites-available/ispconfig.vhost');
+			$fpm_sock = 'unix:/var/lib/php8.4-fpm/ispconfig.sock';
+			if(preg_match('/fastcgi_pass\s+(unix:[^;]+);/', $existing, $m)) {
+				$fpm_sock = $m[1];
+			} else {
+				$socks = glob('/var/lib/php*-fpm/ispconfig.sock');
+				if(is_array($socks) && !empty($socks)) {
+					rsort($socks);
+					$fpm_sock = 'unix:' . $socks[0];
+				}
+			}
+			$nginx_panel_vhost = "# Managed by RivoCP AutoInstaller — RivoCP Panel v2 (Laravel + Filament 5)\n"
+				. "server {\n"
+				. "    listen 8080 ssl;\n"
+				. "    listen [::]:8080 ssl ipv6only=on;\n"
+				. "    http2 on;\n\n"
+				. "    ssl_protocols TLSv1.2 TLSv1.3;\n"
+				. "    ssl_certificate /usr/local/ispconfig/interface/ssl/ispserver.crt;\n"
+				. "    ssl_certificate_key /usr/local/ispconfig/interface/ssl/ispserver.key;\n"
+				. "    ssl_prefer_server_ciphers on;\n\n"
+				. "    error_page 497 https://\$host:8080\$request_uri;\n\n"
+				. "    server_name _;\n"
+				. "    root /usr/local/ispconfig/panel/public;\n"
+				. "    index index.php index.html;\n\n"
+				. "    client_max_body_size 64M;\n\n"
+				. "    add_header X-Content-Type-Options nosniff always;\n"
+				. "    add_header X-Frame-Options SAMEORIGIN always;\n"
+				. "    add_header Referrer-Policy strict-origin-when-cross-origin always;\n"
+				. "    add_header Strict-Transport-Security \"max-age=15768000\" always;\n\n"
+				. "    location / {\n"
+				. "        try_files \$uri \$uri/ /index.php?\$query_string;\n"
+				. "    }\n\n"
+				. "    location ~ \\.php$ {\n"
+				. "        try_files \$uri =404;\n"
+				. "        include /etc/nginx/fastcgi_params;\n"
+				. "        fastcgi_pass " . $fpm_sock . ";\n"
+				. "        fastcgi_index index.php;\n"
+				. "        fastcgi_param SCRIPT_FILENAME \$realpath_root\$fastcgi_script_name;\n"
+				. "        fastcgi_param DOCUMENT_ROOT \$realpath_root;\n"
+				. "        fastcgi_param HTTP_PROXY \"\";\n"
+				. "        fastcgi_buffer_size 128k;\n"
+				. "        fastcgi_buffers 256 4k;\n"
+				. "        fastcgi_busy_buffers_size 256k;\n"
+				. "        fastcgi_read_timeout 1200;\n"
+				. "    }\n\n"
+				. "    location ~ /\\.(?!well-known).* {\n"
+				. "        deny all;\n"
+				. "    }\n"
+				. "}\n";
+			file_put_contents('/etc/nginx/sites-available/ispconfig.vhost', $nginx_panel_vhost);
+			$this->exec('nginx -t >/dev/null 2>&1 && systemctl restart nginx >/dev/null 2>&1 || true');
+		} elseif(is_file($panel_dir . '/vendor/autoload.php') && is_file('/etc/apache2/sites-available/ispconfig.vhost')) {
+			$apache_vhost = (string) @file_get_contents('/etc/apache2/sites-available/ispconfig.vhost');
+			if($apache_vhost !== '' && strpos($apache_vhost, '/usr/local/ispconfig/interface/web') !== false) {
+				$apache_vhost = str_replace('/usr/local/ispconfig/interface/web', '/usr/local/ispconfig/panel/public', $apache_vhost);
+				file_put_contents('/etc/apache2/sites-available/ispconfig.vhost', $apache_vhost);
+				$this->exec('a2enmod rewrite >/dev/null 2>&1 && systemctl reload apache2 >/dev/null 2>&1 || true');
+			}
+		}
 
 		// Auto-register SnappyMail & Beszel inside RivoCP Panel with encrypted SSO secrets
 		$register_script = '';
