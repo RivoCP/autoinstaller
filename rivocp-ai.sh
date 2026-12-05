@@ -295,7 +295,7 @@ run_tui_wizard() {
 	return 0
 }
 
-if [ $# -eq 0 ] && { [ -t 0 ] || [ -r /dev/tty ]; }; then
+if [ $# -eq 0 ] && { [ -t 0 ] || ( : </dev/tty ) 2>/dev/null; }; then
 	run_tui_wizard
 else
 	for arg in "$@"; do
@@ -330,7 +330,7 @@ fi
 # 5. Launch PHP installer with safe TTY handling
 if [ -t 0 ]; then
 	"$PHP_BIN" -q "$INSTALL_DIR/rivocp.ai.php" "${ROLE_ARGS[@]}" "${FORWARD_ARGS[@]}"
-elif [ -r /dev/tty ]; then
+elif ( : </dev/tty ) 2>/dev/null; then
 	"$PHP_BIN" -q "$INSTALL_DIR/rivocp.ai.php" "${ROLE_ARGS[@]}" "${FORWARD_ARGS[@]}" < /dev/tty
 else
 	warn "No interactive TTY detected. Ensure --i-know-what-i-am-doing is passed for unattended runs."
