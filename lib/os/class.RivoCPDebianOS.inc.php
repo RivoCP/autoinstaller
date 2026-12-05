@@ -113,19 +113,19 @@ class RivoCPDebianOS extends RivoCPBaseOS {
 	}
 
 	protected function getWebserverPackages() {
-		if(RivoCP::$WEBSERVER === ISPC_WEBSERVER_APACHE) {
+		if(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_APACHE) {
 			$packages = array(
 				'apache2',
 				'apache2-utils',
 				'libapache2-mod-fcgid',
 				'apache2-suexec-pristine'
 			);
-		} elseif(RivoCP::$WEBSERVER === ISPC_WEBSERVER_NGINX) {
+		} elseif(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_NGINX) {
 			$packages = array(
 				'nginx-full',
 				'fcgiwrap'
 			);
-		} elseif(RivoCP::$WEBSERVER === ISPC_WEBSERVER_HYBRID) {
+		} elseif(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_HYBRID) {
 			$packages = array(
 				'nginx-full',
 				'fcgiwrap',
@@ -288,7 +288,7 @@ class RivoCPDebianOS extends RivoCPBaseOS {
 
 		RivoCPLog::info('Adding PHP-FPM systemd override for RivoCP.', true);
 
-		$override_content = "[Service]\nReadWritePaths=/usr/local/ispconfig/interface/temp /usr/local/ispconfig/panel/storage /usr/local/ispconfig/panel/bootstrap/cache\n";
+		$override_content = "[Service]\nReadWritePaths=/usr/local/rivocp/interface/temp /usr/local/rivocp/panel/storage /usr/local/rivocp/panel/bootstrap/cache\n";
 
 		$all_versions = is_array($php_versions) ? $php_versions : array();
 		$installed_fpm = glob('/etc/php/*/fpm');
@@ -306,7 +306,7 @@ class RivoCPDebianOS extends RivoCPBaseOS {
 			if(!is_dir($override_dir)) {
 				mkdir($override_dir, 0755, true);
 			}
-			file_put_contents($override_dir . '/ispconfig.conf', $override_content);
+			file_put_contents($override_dir . '/rivocp.conf', $override_content);
 		}
 
 		$this->exec('systemctl daemon-reload 2>&1');
@@ -403,7 +403,7 @@ Alias /phpmyadmin /usr/share/phpmyadmin
 <Directory /usr/share/phpmyadmin/setup/lib>
 	Require all denied
 </Directory>';
-		if(in_array(RivoCP::$WEBSERVER, array(ISPC_WEBSERVER_APACHE, ISPC_WEBSERVER_HYBRID), true)) {
+		if(in_array(RivoCP::$WEBSERVER, array(RIVOCP_WEBSERVER_APACHE, RIVOCP_WEBSERVER_HYBRID), true)) {
 			file_put_contents('/etc/apache2/conf-available/phpmyadmin.conf', $contents);
 
 			$cmd = 'a2enconf phpmyadmin';
@@ -619,9 +619,9 @@ Alias /phpmyadmin /usr/share/phpmyadmin
 		}
 
 		if(RivoCP::shallInstall('web')) {
-			if(RivoCP::$WEBSERVER === ISPC_WEBSERVER_APACHE) {
+			if(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_APACHE) {
 				array_push($servicesInstalled, "apache2");
-			} elseif(RivoCP::$WEBSERVER === ISPC_WEBSERVER_NGINX) {
+			} elseif(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_NGINX) {
 				array_push($servicesInstalled, "nginx");
 			}
 		}
@@ -1044,7 +1044,7 @@ set alert ' . $monitEmail . '
 		$monitpw = RivoCPFunctions::generatePassword(12);
 		$conf='set httpd port 2812 and
 	#SSL ENABLE
-	#PEMFILE /usr/local/ispconfig/interface/ssl/ispserver.pem
+	#PEMFILE /usr/local/rivocp/interface/ssl/rivoserver.pem
 	allow admin:' . $monitpw;
 		file_put_contents($confAvailableDir . $service, $conf);
 		$services[] = $service;
@@ -1317,7 +1317,7 @@ mailman-unsubscribe:  "|/var/lib/mailman/mail/mailman unsubscribe mailman"';
 			throw new RivoCPOSException('Command ' . $cmd . ' failed.');
 		}
 
-		if(RivoCP::$WEBSERVER === ISPC_WEBSERVER_APACHE) {
+		if(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_APACHE) {
 			if(!is_link('/etc/apache2/conf-enabled/mailman.conf') && !is_file('/etc/apache2/conf-enabled/mailman.conf')) {
 				symlink('/etc/mailman/apache.conf', '/etc/apache2/conf-enabled/mailman.conf');
 			}
@@ -1325,7 +1325,7 @@ mailman-unsubscribe:  "|/var/lib/mailman/mail/mailman unsubscribe mailman"';
 
 		$this->restartService('postfix');
 		$this->restartService('mailman');
-		if(RivoCP::$WEBSERVER === ISPC_WEBSERVER_APACHE) {
+		if(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_APACHE) {
 			$this->restartService('apache2');
 		}
 
@@ -1369,7 +1369,7 @@ mailman-unsubscribe:  "|/var/lib/mailman/mail/mailman unsubscribe mailman"';
 		);
 		$this->replaceContents('/etc/roundcube/config.inc.php', $replacements);
 
-		if(RivoCP::$WEBSERVER === ISPC_WEBSERVER_APACHE) {
+		if(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_APACHE) {
 			$replacements = array(
 				'/^\s*#*\s*Alias\s+\/roundcube\s+\/var\/lib\/roundcube\/public\_html\s*$/m' => 'Alias /webmail /var/lib/roundcube/public_html' . "\n",
 				'/^\s*#*\s*Alias\s+\/roundcube\s+\/var\/lib\/roundcube\s*$/m' => 'Alias /webmail /var/lib/roundcube' . "\n",
@@ -1379,7 +1379,7 @@ mailman-unsubscribe:  "|/var/lib/mailman/mail/mailman unsubscribe mailman"';
 				],
 			);
 			$this->replaceContents('/etc/roundcube/apache.conf', $replacements);
-		} elseif(RivoCP::$WEBSERVER === ISPC_WEBSERVER_NGINX) {
+		} elseif(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_NGINX) {
 			symlink('/usr/share/roundcube', '/usr/share/squirrelmail');
 		}
 	}
@@ -1423,7 +1423,7 @@ mailman-unsubscribe:  "|/var/lib/mailman/mail/mailman unsubscribe mailman"';
 		$log_filename = 'setup-' . date('YmdHis') . '.log';
 		RivoCPLog::setLogFile($log_filename);
 
-		if(is_file('/usr/local/ispconfig/server/lib/config.inc.php')) {
+		if(is_file('/usr/local/rivocp/server/lib/config.inc.php')) {
 			RivoCPLog::error('The server already has RivoCP installed. Aborting.', true);
 			return false;
 		}
@@ -1805,7 +1805,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			$packages = $this->getWebserverPackages();
 			$this->installPackages($packages);
 
-			if(RivoCP::$WEBSERVER === ISPC_WEBSERVER_NGINX) {
+			if(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_NGINX) {
 				$this->stopService('apache2');
 				$cmd = 'systemctl disable apache2 >/dev/null 2>&1';
 				$this->exec($cmd); // ignore if this fails
@@ -1868,7 +1868,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		}
 		$this->installPackages($packages);
 
-		if(RivoCP::shallInstall('web') && in_array(RivoCP::$WEBSERVER, array(ISPC_WEBSERVER_APACHE, ISPC_WEBSERVER_HYBRID), true)) {
+		if(RivoCP::shallInstall('web') && in_array(RivoCP::$WEBSERVER, array(RIVOCP_WEBSERVER_APACHE, RIVOCP_WEBSERVER_HYBRID), true)) {
 			// Disable conflicting modules so mpm_event can be used with http2
 			RivoCPLog::info('Disabling conflicting apache modules.', true);
 			$modules = $this->getApacheModulesToDisable();
@@ -1914,7 +1914,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			throw $ex;
 		}
 
-		if(RivoCP::shallInstall('web') && in_array(RivoCP::$WEBSERVER, array(ISPC_WEBSERVER_APACHE, ISPC_WEBSERVER_HYBRID), true)) {
+		if(RivoCP::shallInstall('web') && in_array(RivoCP::$WEBSERVER, array(RIVOCP_WEBSERVER_APACHE, RIVOCP_WEBSERVER_HYBRID), true)) {
 			RivoCPLog::info('HTTPoxy config.', true);
 			$httpoxy = '<IfModule mod_headers.c>' . "\n" . '    RequestHeader unset Proxy early' . "\n" . '</IfModule>';
 			file_put_contents('/etc/apache2/conf-available/httpoxy.conf', $httpoxy);
@@ -2122,9 +2122,9 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		}
 
 		if(RivoCP::shallInstall('web')) {
-			if(RivoCP::$WEBSERVER === ISPC_WEBSERVER_APACHE) {
+			if(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_APACHE) {
 				$this->restartService('apache2');
-			} elseif(RivoCP::$WEBSERVER === ISPC_WEBSERVER_HYBRID) {
+			} elseif(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_HYBRID) {
 				// Bind Apache2 strictly to 127.0.0.1:8088 so NGINX owns public :80/:443 without port conflict
 				file_put_contents('/etc/apache2/ports.conf', "# Managed by RivoCP Hybrid Mode\nListen 127.0.0.1:8088\n");
 				$this->exec('a2dissite 000-default >/dev/null 2>&1 || true');
@@ -2138,7 +2138,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		RivoCPLog::phase(5, 6, 'RivoCP Core, Panel v2, Go Agent & Monitoring');
 		RivoCPLog::info('Installing RivoCP.', true);
 
-		$ispconfig_admin_pw = RivoCPFunctions::generatePassword(15);
+		$rivocp_admin_pw = RivoCPFunctions::generatePassword(15);
 
 		if(!RivoCP::wantsInteractive()) {
 			$autoinstall = "[install]\n"
@@ -2151,14 +2151,14 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 				. 'mysql_root_password=' . $mysql_root_pw . "\n"
 				. "mysql_database=dbrivocp\n"
 				. "mysql_charset=utf8mb4\n"
-				. 'http_server=' . (RivoCP::$WEBSERVER === ISPC_WEBSERVER_APACHE ? 'apache' : 'nginx') . "\n"
-				. "ispconfig_port=8080\n"
-				. "ispconfig_use_ssl=y\n"
-				. 'ispconfig_admin_password=' . $ispconfig_admin_pw . "\n"
+				. 'http_server=' . (RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_APACHE ? 'apache' : 'nginx') . "\n"
+				. "rivocp_port=8080\n"
+				. "rivocp_use_ssl=y\n"
+				. 'rivocp_admin_password=' . $rivocp_admin_pw . "\n"
 				. "create_ssl_server_certs=y\n"
 				. "ignore_hostname_dns=n\n"
-				. "ispconfig_postfix_ssl_symlink=y\n"
-				. "ispconfig_pureftpd_ssl_symlink=y\n\n"
+				. "rivocp_postfix_ssl_symlink=y\n"
+				. "rivocp_pureftpd_ssl_symlink=y\n\n"
 				. "[ssl_cert]\n"
 				. "ssl_cert_country=DE\n"
 				. "ssl_cert_state=None\n"
@@ -2168,8 +2168,8 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 				. 'ssl_cert_common_name=' . $host_name . "\n"
 				. "ssl_cert_email=\n\n"
 				. "[expert]\n"
-				. "mysql_ispconfig_user=ispconfig\n"
-				. 'mysql_ispconfig_password=' . RivoCPFunctions::generatePassword(15) . "\n"
+				. "mysql_rivocp_user=rivocp\n"
+				. 'mysql_rivocp_password=' . RivoCPFunctions::generatePassword(15) . "\n"
 				. "join_multiserver_setup=n\n"
 				. "mysql_master_hostname=\n"
 				. "mysql_master_root_user=\n"
@@ -2179,11 +2179,11 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 				. 'configure_jailkit=' . (RivoCP::shallInstall('jailkit') ? 'y' : 'n') . "\n"
 				. 'configure_ftp=' . (RivoCP::shallInstall('ftp') ? 'y' : 'n') . "\n"
 				. 'configure_dns=' . (RivoCP::shallInstall('dns') ? 'y' : 'n') . "\n"
-				. 'configure_apache=' . (RivoCP::shallInstall('web') && in_array(RivoCP::$WEBSERVER, array(ISPC_WEBSERVER_APACHE, ISPC_WEBSERVER_HYBRID), true) ? 'y' : 'n') . "\n"
-				. 'configure_nginx=' . (RivoCP::shallInstall('web') && in_array(RivoCP::$WEBSERVER, array(ISPC_WEBSERVER_NGINX, ISPC_WEBSERVER_HYBRID), true) ? 'y' : 'n') . "\n"
+				. 'configure_apache=' . (RivoCP::shallInstall('web') && in_array(RivoCP::$WEBSERVER, array(RIVOCP_WEBSERVER_APACHE, RIVOCP_WEBSERVER_HYBRID), true) ? 'y' : 'n') . "\n"
+				. 'configure_nginx=' . (RivoCP::shallInstall('web') && in_array(RivoCP::$WEBSERVER, array(RIVOCP_WEBSERVER_NGINX, RIVOCP_WEBSERVER_HYBRID), true) ? 'y' : 'n') . "\n"
 				. 'configure_firewall=' . (RivoCP::shallInstall('firewall') ? 'y' : 'n') . "\n"
 				. 'configure_webserver=' . (RivoCP::shallInstall('web') ? 'y' : 'n') . "\n"
-				. 'install_ispconfig_web_interface=' . (RivoCP::shallInstall('web') ? 'y' : 'n') . "\n\n"
+				. 'install_rivocp_web_interface=' . (RivoCP::shallInstall('web') ? 'y' : 'n') . "\n\n"
 				. "[update]\n"
 				. "do_backup=yes\n"
 				. 'mysql_root_password=' . $mysql_root_pw . "\n"
@@ -2193,13 +2193,13 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 				. "mysql_master_database=\n"
 				. "reconfigure_permissions_in_master_database=no\n"
 				. "reconfigure_services=yes\n"
-				. "ispconfig_port=8080\n"
-				. "create_new_ispconfig_ssl_cert=no\n"
+				. "rivocp_port=8080\n"
+				. "create_new_rivocp_ssl_cert=no\n"
 				. "reconfigure_crontab=yes\n"
 				. "create_ssl_server_certs=y\n"
 				. "ignore_hostname_dns=n\n"
-				. "ispconfig_postfix_ssl_symlink=y\n"
-				. "ispconfig_pureftpd_ssl_symlink=y\n"
+				. "rivocp_postfix_ssl_symlink=y\n"
+				. "rivocp_pureftpd_ssl_symlink=y\n"
 				. "svc_detect_change_mail_server=yes\n"
 				. "svc_detect_change_web_server=yes\n"
 				. "svc_detect_change_dns_server=yes\n"
@@ -2208,7 +2208,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			if(!RivoCP::shallInstall('local-dns')) {
 				$autoinstall = str_replace("configure_dns=y", "configure_dns=n", $autoinstall);
 			}
-			$autoinstall_file = '/tmp/ispconfig_ai_' . bin2hex(random_bytes(12)) . '.ini';
+			$autoinstall_file = '/tmp/rivocp_ai_' . bin2hex(random_bytes(12)) . '.ini';
 			$fp = @fopen($autoinstall_file, 'xb');
 			if($fp === false) {
 				throw new RivoCPOSException('Could not create temporary autoinstall.ini file.');
@@ -2228,8 +2228,8 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 
 		$channel = RivoCP::getRivoCPChannel();
 		$local_repo_root = realpath(dirname(APP_DIR));
-		$panel_staging_dir = '/usr/local/ispconfig/panel';
-		$fork_sql_staging_dir = '/usr/local/ispconfig/install-fork-sql';
+		$panel_staging_dir = '/usr/local/rivocp/panel';
+		$fork_sql_staging_dir = '/usr/local/rivocp/install-fork-sql';
 		if($channel === 'local' && $local_repo_root !== false && is_file($local_repo_root . '/install/install.php')) {
 			RivoCPLog::info('Installing RivoCP from local monorepo checkout: ' . $local_repo_root, true);
 			$cmd = 'cd ' . escapeshellarg($local_repo_root . '/install') . ' && php -q install.php ' . $ai_argument . ' 2>&1';
@@ -2245,7 +2245,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			$auth_header = ($token !== '') ? ' --header=' . escapeshellarg('Authorization: Bearer ' . $token) : '';
 			$tmpdir = '/tmp/rivocp_install_' . bin2hex(random_bytes(8));
 			$main_url = 'https://github.com/' . $repo . '/archive/refs/heads/main.tar.gz';
-			$ver_url = 'https://github.com/' . $repo . '/releases/latest/download/ispconfig3_version.txt';
+			$ver_url = 'https://github.com/' . $repo . '/releases/latest/download/rivocp_version.txt';
 
 			$stage_extras = ' && if [ -d panel ]; then mkdir -p ' . escapeshellarg($panel_staging_dir) . ' && cp -a panel/. ' . escapeshellarg($panel_staging_dir) . '/; fi'
 				. ' && if [ -d install/sql/fork ]; then mkdir -p ' . escapeshellarg($fork_sql_staging_dir) . ' && cp -a install/sql/fork/. ' . escapeshellarg($fork_sql_staging_dir) . '/; fi';
@@ -2294,9 +2294,9 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			unlink($autoinstall_file);
 		}
 
-		if(!is_file('/usr/local/ispconfig/server/lib/config.inc.php')) {
+		if(!is_file('/usr/local/rivocp/server/lib/config.inc.php')) {
 			$tail = is_string($result) ? implode("\n", array_slice(explode("\n", trim($result)), -30)) : '(no output)';
-			RivoCPLog::error('RivoCP install.php did not create /usr/local/ispconfig/server/lib/config.inc.php.', true);
+			RivoCPLog::error('RivoCP install.php did not create /usr/local/rivocp/server/lib/config.inc.php.', true);
 			fwrite(STDERR, "\n--- install.php output (last 30 lines) ---\n" . $tail . "\n------------------------------------------\n");
 			throw new RivoCPOSException('RivoCP core install.php did not complete cleanly. See output above.');
 		}
@@ -2305,21 +2305,21 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			RivoCPLog::info('Adding PHP version(s) to RivoCP.', true);
 
 			$server_id = 0;
-			$ispc_config = RivoCPConnector::getLocalConfig();
-			if(!$ispc_config || !isset($ispc_config['server_id']) || !$ispc_config['server_id']) {
+			$rivocp_config = RivoCPConnector::getLocalConfig();
+			if(!$rivocp_config || !isset($rivocp_config['server_id']) || !$rivocp_config['server_id']) {
 				throw new RivoCPOSException('Could not read RivoCP settings file.');
 			}
-			$server_id = $ispc_config['server_id'];
+			$server_id = $rivocp_config['server_id'];
 
 			foreach($php_versions as $curver) {
-				$qry = 'INSERT IGNORE INTO `' . $ispc_config['db_database'] . '`.`server_php` (`sys_userid`, `sys_groupid`, `sys_perm_user`, `sys_perm_group`, `sys_perm_other`, `server_id`, `client_id`, `name`, `php_fastcgi_binary`, `php_fastcgi_ini_dir`, `php_fpm_init_script`, `php_fpm_ini_dir`, `php_fpm_pool_dir`, `php_fpm_socket_dir`, `php_cli_binary`, `php_jk_section`, `active`, `sortprio`) VALUES (1, 1, \'riud\', \'riud\', \'\', ' . intval($server_id) . ', 0, \'PHP ' . $curver . '\', \'/usr/bin/php-cgi' . $curver . '\', \'/etc/php/' . $curver . '/cgi\', \'/etc/init.d/php' . $curver . '-fpm\', \'/etc/php/' . $curver . '/fpm\', \'/etc/php/' . $curver . '/fpm/pool.d\', \'/run/php\', \'/usr/bin/php' . $curver . '\', \'php' . str_replace('.', '_', $curver) . '\', \'y\', 0)';
+				$qry = 'INSERT IGNORE INTO `' . $rivocp_config['db_database'] . '`.`server_php` (`sys_userid`, `sys_groupid`, `sys_perm_user`, `sys_perm_group`, `sys_perm_other`, `server_id`, `client_id`, `name`, `php_fastcgi_binary`, `php_fastcgi_ini_dir`, `php_fpm_init_script`, `php_fpm_ini_dir`, `php_fpm_pool_dir`, `php_fpm_socket_dir`, `php_cli_binary`, `php_jk_section`, `active`, `sortprio`) VALUES (1, 1, \'riud\', \'riud\', \'\', ' . intval($server_id) . ', 0, \'PHP ' . $curver . '\', \'/usr/bin/php-cgi' . $curver . '\', \'/etc/php/' . $curver . '/cgi\', \'/etc/init.d/php' . $curver . '-fpm\', \'/etc/php/' . $curver . '/fpm\', \'/etc/php/' . $curver . '/fpm/pool.d\', \'/run/php\', \'/usr/bin/php' . $curver . '\', \'php' . str_replace('.', '_', $curver) . '\', \'y\', 0)';
 				if($server_id == '0' || $server_id == '1') {
 					$cmd = 'mysql --defaults-file=/etc/mysql/debian.cnf -e ' . escapeshellarg($qry);
 				} else {
 					$cmd = 'mysql'
-					. ' --host=' . escapeshellarg($ispc_config['dbmaster_host'])
-					. ' --user=' . escapeshellarg($ispc_config['dbmaster_user'])
-					. ' --password=' . escapeshellarg($ispc_config['dbmaster_password'])
+					. ' --host=' . escapeshellarg($rivocp_config['dbmaster_host'])
+					. ' --user=' . escapeshellarg($rivocp_config['dbmaster_user'])
+					. ' --password=' . escapeshellarg($rivocp_config['dbmaster_password'])
 					. ' -e ' . escapeshellarg($qry);
 				}
 
@@ -2331,15 +2331,15 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			// Copy the PHP versions from the master database to this database if this is a slave server.
 			if($server_id != '0' && $server_id != '1') {
 			    $cmd = 'mysqldump'
-			        . ' --host=' . escapeshellarg($ispc_config['dbmaster_host'])
-			        . ' --user=' . escapeshellarg($ispc_config['dbmaster_user'])
-			        . ' --password=' . escapeshellarg($ispc_config['dbmaster_password'])
+			        . ' --host=' . escapeshellarg($rivocp_config['dbmaster_host'])
+			        . ' --user=' . escapeshellarg($rivocp_config['dbmaster_user'])
+			        . ' --password=' . escapeshellarg($rivocp_config['dbmaster_password'])
 			        . ' --single-transaction --skip-triggers --no-create-info'
 			        . ' --skip-add-locks --skip-comments --compact --replace'
-			        . ' ' . escapeshellarg($ispc_config['db_database']) . ' server_php'
+			        . ' ' . escapeshellarg($rivocp_config['db_database']) . ' server_php'
 			        . ' --where=' . escapeshellarg('server_id=' . intval($server_id))
 			        . ' | '
-			        . 'mysql --defaults-file=/etc/mysql/debian.cnf ' . escapeshellarg($ispc_config['db_database']);
+			        . 'mysql --defaults-file=/etc/mysql/debian.cnf ' . escapeshellarg($rivocp_config['db_database']);
 
 			    $result = $this->exec($cmd);
 			    if($result === false) {
@@ -2355,8 +2355,8 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		}
 
 		// Configure Roundcube permissions after RivoCP installation
-		if(in_array(RivoCP::$WEBSERVER, array(ISPC_WEBSERVER_NGINX, ISPC_WEBSERVER_HYBRID), true) && file_exists('/etc/roundcube/config.inc.php')) {
-			$cmd = 'chown root:ispapps /etc/roundcube/debian-db.php ; chmod 640 /etc/roundcube/debian-db.php ; chown root:ispapps /etc/roundcube/config.inc.php ; chmod 640 /etc/roundcube/config.inc.php ; chown -R ispapps:adm /var/log/roundcube ; chmod -R 750 /var/log/roundcube ; chown -R ispapps:ispapps /var/lib/roundcube/temp ; chmod -R 750 /var/lib/roundcube/temp';
+		if(in_array(RivoCP::$WEBSERVER, array(RIVOCP_WEBSERVER_NGINX, RIVOCP_WEBSERVER_HYBRID), true) && file_exists('/etc/roundcube/config.inc.php')) {
+			$cmd = 'chown root:rivoapps /etc/roundcube/debian-db.php ; chmod 640 /etc/roundcube/debian-db.php ; chown root:rivoapps /etc/roundcube/config.inc.php ; chmod 640 /etc/roundcube/config.inc.php ; chown -R rivoapps:adm /var/log/roundcube ; chmod -R 750 /var/log/roundcube ; chown -R rivoapps:rivoapps /var/lib/roundcube/temp ; chmod -R 750 /var/lib/roundcube/temp';
 			$result = $this->exec($cmd);
 			if($result === false) {
 				throw new RivoCPOSException('Command ' . $cmd . ' failed.');
@@ -2405,11 +2405,11 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			}
 		}
 		if(RivoCP::shallInstall('web')) {
-			if(RivoCP::$WEBSERVER === ISPC_WEBSERVER_APACHE) {
+			if(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_APACHE) {
 				$check_services[] = 'apache2';
-			} elseif(RivoCP::$WEBSERVER === ISPC_WEBSERVER_NGINX) {
+			} elseif(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_NGINX) {
 				$check_services[] = 'nginx';
-			} elseif(RivoCP::$WEBSERVER === ISPC_WEBSERVER_HYBRID) {
+			} elseif(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_HYBRID) {
 				$check_services[] = 'nginx';
 				$check_services[] = 'apache2';
 			}
@@ -2458,7 +2458,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 
 		if(RivoCP::shallInstall('web') && !RivoCP::wantsInteractive()) {
 			RivoCPLog::info('Panel URL          : https://' . $host_name . ':8080', true);
-			RivoCPLog::info('Your RivoCP admin password is: ' . $ispconfig_admin_pw, true);
+			RivoCPLog::info('Your RivoCP admin password is: ' . $rivocp_admin_pw, true);
 		}
 		RivoCPLog::info('Your MySQL root password is: ' . $mysql_root_pw, true);
 		if(RivoCP::getWebmailClient() !== 'none') {
@@ -2649,10 +2649,10 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 
 		$collections = array('crowdsecurity/linux', 'crowdsecurity/sshd');
 		if(RivoCP::shallInstall('web')) {
-			if(in_array(RivoCP::$WEBSERVER, array(ISPC_WEBSERVER_NGINX, ISPC_WEBSERVER_HYBRID), true)) {
+			if(in_array(RivoCP::$WEBSERVER, array(RIVOCP_WEBSERVER_NGINX, RIVOCP_WEBSERVER_HYBRID), true)) {
 				$collections[] = 'crowdsecurity/nginx';
 			}
-			if(in_array(RivoCP::$WEBSERVER, array(ISPC_WEBSERVER_APACHE, ISPC_WEBSERVER_HYBRID), true)) {
+			if(in_array(RivoCP::$WEBSERVER, array(RIVOCP_WEBSERVER_APACHE, RIVOCP_WEBSERVER_HYBRID), true)) {
 				$collections[] = 'crowdsecurity/apache2';
 			}
 		}
@@ -2685,12 +2685,12 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 	 * Apply RivoCP fork SQL migrations and bootstrap the modern Laravel / Filament 5 Panel v2.
 	 */
 	protected function installRivoCPPanel($host_name) {
-		$panel_dir = '/usr/local/ispconfig/panel';
-		$fork_sql_dir = '/usr/local/ispconfig/install-fork-sql';
-		$ispc_config = RivoCPConnector::getLocalConfig();
-		$db_name = ($ispc_config && !empty($ispc_config['db_database'])) ? $ispc_config['db_database'] : 'dbrivocp';
-		$db_user = ($ispc_config && !empty($ispc_config['db_user'])) ? $ispc_config['db_user'] : 'ispconfig';
-		$db_pass = ($ispc_config && !empty($ispc_config['db_password'])) ? $ispc_config['db_password'] : '';
+		$panel_dir = '/usr/local/rivocp/panel';
+		$fork_sql_dir = '/usr/local/rivocp/install-fork-sql';
+		$rivocp_config = RivoCPConnector::getLocalConfig();
+		$db_name = ($rivocp_config && !empty($rivocp_config['db_database'])) ? $rivocp_config['db_database'] : 'dbrivocp';
+		$db_user = ($rivocp_config && !empty($rivocp_config['db_user'])) ? $rivocp_config['db_user'] : 'rivocp';
+		$db_pass = ($rivocp_config && !empty($rivocp_config['db_password'])) ? $rivocp_config['db_password'] : '';
 
 		if(is_dir($fork_sql_dir)) {
 			RivoCPLog::info('Applying RivoCP fork SQL migrations to ' . $db_name . '.', true);
@@ -2735,7 +2735,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			chmod($env_file, 0640);
 		}
 
-		$panel_owner = ($this->exec('id ispconfig >/dev/null 2>&1') !== false) ? 'ispconfig:ispconfig' : 'www-data:www-data';
+		$panel_owner = ($this->exec('id rivocp >/dev/null 2>&1') !== false) ? 'rivocp:rivocp' : 'www-data:www-data';
 		$cmd = 'cd ' . escapeshellarg($panel_dir)
 			. ' && COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-interaction 2>&1'
 			. ' && php artisan key:generate --force --no-interaction 2>&1'
@@ -2745,14 +2745,14 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			. ' && chown ' . escapeshellarg($panel_owner) . ' ' . escapeshellarg($env_file) . ' && chmod 0640 ' . escapeshellarg($env_file);
 		$this->exec($cmd);
 
-		// Point Panel :8080 vhost to Laravel + Filament 5 Panel v2 (/usr/local/ispconfig/panel/public)
-		if(is_file($panel_dir . '/vendor/autoload.php') && is_file('/etc/nginx/sites-available/ispconfig.vhost')) {
-			$existing = (string) @file_get_contents('/etc/nginx/sites-available/ispconfig.vhost');
-			$fpm_sock = 'unix:/var/lib/php8.4-fpm/ispconfig.sock';
+		// Point Panel :8080 vhost to Laravel + Filament 5 Panel v2 (/usr/local/rivocp/panel/public)
+		if(is_file($panel_dir . '/vendor/autoload.php') && is_file('/etc/nginx/sites-available/rivocp.vhost')) {
+			$existing = (string) @file_get_contents('/etc/nginx/sites-available/rivocp.vhost');
+			$fpm_sock = 'unix:/var/lib/php8.4-fpm/rivocp.sock';
 			if(preg_match('/fastcgi_pass\s+(unix:[^;]+);/', $existing, $m)) {
 				$fpm_sock = $m[1];
 			} else {
-				$socks = glob('/var/lib/php*-fpm/ispconfig.sock');
+				$socks = glob('/var/lib/php*-fpm/rivocp.sock');
 				if(is_array($socks) && !empty($socks)) {
 					rsort($socks);
 					$fpm_sock = 'unix:' . $socks[0];
@@ -2764,12 +2764,12 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 				. "    listen [::]:8080 ssl ipv6only=on;\n"
 				. "    http2 on;\n\n"
 				. "    ssl_protocols TLSv1.2 TLSv1.3;\n"
-				. "    ssl_certificate /usr/local/ispconfig/interface/ssl/ispserver.crt;\n"
-				. "    ssl_certificate_key /usr/local/ispconfig/interface/ssl/ispserver.key;\n"
+				. "    ssl_certificate /usr/local/rivocp/interface/ssl/rivoserver.crt;\n"
+				. "    ssl_certificate_key /usr/local/rivocp/interface/ssl/rivoserver.key;\n"
 				. "    ssl_prefer_server_ciphers on;\n\n"
 				. "    error_page 497 https://\$host:8080\$request_uri;\n\n"
 				. "    server_name _;\n"
-				. "    root /usr/local/ispconfig/panel/public;\n"
+				. "    root /usr/local/rivocp/panel/public;\n"
 				. "    index index.php index.html;\n\n"
 				. "    client_max_body_size 64M;\n\n"
 				. "    add_header X-Content-Type-Options nosniff always;\n"
@@ -2796,13 +2796,13 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 				. "        deny all;\n"
 				. "    }\n"
 				. "}\n";
-			file_put_contents('/etc/nginx/sites-available/ispconfig.vhost', $nginx_panel_vhost);
+			file_put_contents('/etc/nginx/sites-available/rivocp.vhost', $nginx_panel_vhost);
 			$this->exec('nginx -t >/dev/null 2>&1 && systemctl restart nginx >/dev/null 2>&1 || true');
-		} elseif(is_file($panel_dir . '/vendor/autoload.php') && is_file('/etc/apache2/sites-available/ispconfig.vhost')) {
-			$apache_vhost = (string) @file_get_contents('/etc/apache2/sites-available/ispconfig.vhost');
-			if($apache_vhost !== '' && strpos($apache_vhost, '/usr/local/ispconfig/interface/web') !== false) {
-				$apache_vhost = str_replace('/usr/local/ispconfig/interface/web', '/usr/local/ispconfig/panel/public', $apache_vhost);
-				file_put_contents('/etc/apache2/sites-available/ispconfig.vhost', $apache_vhost);
+		} elseif(is_file($panel_dir . '/vendor/autoload.php') && is_file('/etc/apache2/sites-available/rivocp.vhost')) {
+			$apache_vhost = (string) @file_get_contents('/etc/apache2/sites-available/rivocp.vhost');
+			if($apache_vhost !== '' && strpos($apache_vhost, '/usr/local/rivocp/interface/web') !== false) {
+				$apache_vhost = str_replace('/usr/local/rivocp/interface/web', '/usr/local/rivocp/panel/public', $apache_vhost);
+				file_put_contents('/etc/apache2/sites-available/rivocp.vhost', $apache_vhost);
 				$this->exec('a2enmod rewrite >/dev/null 2>&1 && systemctl reload apache2 >/dev/null 2>&1 || true');
 			}
 		}
@@ -2866,8 +2866,8 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 
 		chmod($bin_path, 0755);
 
-		$ispc_config = RivoCPConnector::getLocalConfig();
-		$server_id = ($ispc_config && isset($ispc_config['server_id'])) ? intval($ispc_config['server_id']) : 1;
+		$rivocp_config = RivoCPConnector::getLocalConfig();
+		$server_id = ($rivocp_config && isset($rivocp_config['server_id'])) ? intval($rivocp_config['server_id']) : 1;
 
 		if(!is_dir($cfg_dir)) {
 			mkdir($cfg_dir, 0750, true);
@@ -2914,8 +2914,8 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		}
 
 		// Disable legacy PHP daemon crons so Go rivocpd is the sole provisioning daemon
-		$this->exec('crontab -l 2>/dev/null | grep -v "/usr/local/ispconfig/server/server.sh" | grep -v "/usr/local/ispconfig/server/cron.sh" | crontab - 2>/dev/null || true');
-		$this->exec('rm -f /etc/cron.d/ispconfig /etc/systemd/system/rivocp-daemon.service 2>/dev/null || true');
+		$this->exec('crontab -l 2>/dev/null | grep -v "/usr/local/rivocp/server/server.sh" | grep -v "/usr/local/rivocp/server/cron.sh" | crontab - 2>/dev/null || true');
+		$this->exec('rm -f /etc/cron.d/rivocp /etc/systemd/system/rivocp-daemon.service 2>/dev/null || true');
 		RivoCPLog::info('Go Agent (rivocpd) enabled and legacy PHP daemon crons disabled.', true);
 	}
 

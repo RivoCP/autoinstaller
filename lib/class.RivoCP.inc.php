@@ -5,10 +5,10 @@ if(function_exists('spl_autoload_register')) {
 	spl_autoload_register('RivoCP::autoload');
 }
 
-define('ISPC_WEBSERVER_NONE', 0);
-define('ISPC_WEBSERVER_APACHE', 1);
-define('ISPC_WEBSERVER_NGINX', 2);
-define('ISPC_WEBSERVER_HYBRID', 3);
+define('RIVOCP_WEBSERVER_NONE', 0);
+define('RIVOCP_WEBSERVER_APACHE', 1);
+define('RIVOCP_WEBSERVER_NGINX', 2);
+define('RIVOCP_WEBSERVER_HYBRID', 3);
 
 /**
  * Main controller class
@@ -23,7 +23,7 @@ class RivoCP {
 		'PXBashColor' => LIB_DIR . '/libbashcolor.inc.php'
 	);
 
-	public static $WEBSERVER = ISPC_WEBSERVER_APACHE;
+	public static $WEBSERVER = RIVOCP_WEBSERVER_APACHE;
 
 	private static function init() {
 		if(!isset($_GET)) {
@@ -63,13 +63,13 @@ class RivoCP {
 		}
 
 		if(!self::shallInstall('web')) {
-			self::$WEBSERVER = ISPC_WEBSERVER_NONE;
+			self::$WEBSERVER = RIVOCP_WEBSERVER_NONE;
 		} elseif(isset($_GET['use-hybrid']) && $_GET['use-hybrid']) {
-			self::$WEBSERVER = ISPC_WEBSERVER_HYBRID;
+			self::$WEBSERVER = RIVOCP_WEBSERVER_HYBRID;
 		} elseif(isset($_GET['use-nginx']) && $_GET['use-nginx']) {
-			self::$WEBSERVER = ISPC_WEBSERVER_NGINX;
+			self::$WEBSERVER = RIVOCP_WEBSERVER_NGINX;
 		} else {
-			self::$WEBSERVER = ISPC_WEBSERVER_APACHE;
+			self::$WEBSERVER = RIVOCP_WEBSERVER_APACHE;
 		}
 	}
 
@@ -378,7 +378,7 @@ Possible arguments are:
 	--ids			->Select intrusion prevention system: --ids=<crowdsec|fail2ban|none> (default: crowdsec).
 	--webmail		->Select webmail client: --webmail=<snappymail|roundcube|none> (default: snappymail).
 	--beszel		->Install Beszel lightweight Go monitoring Hub (port 8090) & Agent (modern Monit alternative).
-	--no-panel		->Skip installing the modern Laravel/Filament 5 RivoCP Panel v2 (/usr/local/ispconfig/panel).
+	--no-panel		->Skip installing the modern Laravel/Filament 5 RivoCP Panel v2 (/usr/local/rivocp/panel).
 	--use-amavis	->Use Amavis instead of Rspamd for mail filtering.
 	--use-unbound	->Use unbound instead of bind9 for local resolving. Only allowed if --no-dns is set.
 	--use-php		->Use specific PHP versions, comma separated (default: 8.3,8.4; available: 7.4, 8.0, 8.1, 8.2, 8.3, 8.4, 8.5, or system).
@@ -478,9 +478,9 @@ Possible arguments are:
 		}
 		$hostDisplay = gethostname() ?: 'localhost';
 		$webLabel = match(self::$WEBSERVER) {
-			ISPC_WEBSERVER_HYBRID => '<lightgreen>Hybrid (NGINX HTTP/3 -> Apache2)</lightgreen>',
-			ISPC_WEBSERVER_NGINX => '<lightgreen>NGINX</lightgreen>',
-			ISPC_WEBSERVER_APACHE => '<lightgreen>Apache2</lightgreen>',
+			RIVOCP_WEBSERVER_HYBRID => '<lightgreen>Hybrid (NGINX HTTP/3 -> Apache2)</lightgreen>',
+			RIVOCP_WEBSERVER_NGINX => '<lightgreen>NGINX</lightgreen>',
+			RIVOCP_WEBSERVER_APACHE => '<lightgreen>Apache2</lightgreen>',
 			default => '<darkgrey>Disabled</darkgrey>',
 		};
 		$phpList = is_array(self::wantsPHP()) ? implode(', ', self::wantsPHP()) : (string) self::wantsPHP();
@@ -496,7 +496,7 @@ Possible arguments are:
 		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>OS / Arch </white> : <lightgreen>" . ($osInfo ? $osInfo['NAME'] : 'Unknown') . " (" . $osArch . ")</lightgreen>\n");
 		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Hostname  </white> : <white><bold>" . $hostDisplay . "</bold></white>  <darkgrey>(Channel: " . self::getRivoCPChannel() . ")</darkgrey>\n");
 		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Webserver </white> : " . $webLabel . "\n");
-		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Panel v2  </white> : " . (self::wantsPanelV2() ? '<lightgreen>Laravel + Filament 5 (/usr/local/ispconfig/panel)</lightgreen>' : '<darkgrey>Disabled</darkgrey>') . "\n");
+		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Panel v2  </white> : " . (self::wantsPanelV2() ? '<lightgreen>Laravel + Filament 5 (/usr/local/rivocp/panel)</lightgreen>' : '<darkgrey>Disabled</darkgrey>') . "\n");
 		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Daemon    </white> : <lightmagenta><bold>Go Agent (rivocpd — Zero-Dependency, Realtime)</bold></lightmagenta>\n");
 		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>PHP-FPM   </white> : <lightyellow>" . $phpList . "</lightyellow>\n");
 		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Mail Stack</white> : " . $mailStack . "\n");

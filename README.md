@@ -39,7 +39,7 @@ curl -fsSL https://raw.githubusercontent.com/RivoCP/autoinstaller/main/rivocp-ai
 - `--use-hybrid` — NGINX HTTP/2+3 QUIC frontend reverse proxy → Apache2 backend (`127.0.0.1:8088`)
 - `--use-nginx` — Native NGINX + PHP-FPM
 - `--use-php=8.3,8.4` — Multi-PHP-FPM versions (default: `8.3,8.4`; available: `7.4`–`8.5` or `system`)
-- `--no-panel` — Skip installing the Laravel / Filament 5 Panel v2 (`/usr/local/ispconfig/panel`)
+- `--no-panel` — Skip installing the Laravel / Filament 5 Panel v2 (`/usr/local/rivocp/panel`)
 
 ### Multi-Server Roles (`--role=...`)
 - `--role=all` — Single-server full stack (Panel v2 + Go `rivocpd` + Web + Mail + DNS + DB + FTP)

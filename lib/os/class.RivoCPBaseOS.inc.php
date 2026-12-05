@@ -5,7 +5,7 @@
  * @author croydon
  */
 class RivoCPBaseOS {
-	private $ispc_config = false;
+	private $rivocp_config = false;
 
 	private static $os_data = null;
 

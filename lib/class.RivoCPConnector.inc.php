@@ -8,10 +8,10 @@
 class RivoCPConnector {
 	
 	private static $db_objects = array();
-	private static $ispc_config = null;
+	private static $rivocp_config = null;
 	
 	public static function parseConfig($code) {
-		$ispc_config = array();
+		$rivocp_config = array();
 		$matches = array();
 		preg_match_all('/(?:^|;\s*)\$conf\[(["\'])(.*?)\\1\]\s*=\s*("(?:\\\\.|[^\\\\"])*"|\'(?:\\\\.|[^\\\\\'])*\'|\d+(?:\.\d+)?|[a-zA-Z_]+|\$\w+|\w+\s*\()/is', $code, $matches, PREG_SET_ORDER);
 		for($i = 0; $i < count($matches); $i++) {
@@ -21,11 +21,11 @@ class RivoCPConnector {
 			if(substr($val, 0, 1) === '"' || substr($val, 0, 1) === "'") {
 				$val = substr($val, 1, -1);
 			}
-			$ispc_config[$key] = $val;
+			$rivocp_config[$key] = $val;
 		}
 		unset($code);
 		
-		return $ispc_config;
+		return $rivocp_config;
 	}
 	
 	/**
@@ -34,21 +34,21 @@ class RivoCPConnector {
 	 * @return array|boolean
 	 */
 	public static function getLocalConfig() {
-		if(!file_exists('/usr/local/ispconfig/server/lib/config.inc.php')) {
+		if(!file_exists('/usr/local/rivocp/server/lib/config.inc.php')) {
 			return false;
 		}
 		
-		if(is_array(self::$ispc_config) && !empty(self::$ispc_config)) return self::$ispc_config;
+		if(is_array(self::$rivocp_config) && !empty(self::$rivocp_config)) return self::$rivocp_config;
 		
-		$code = php_strip_whitespace('/usr/local/ispconfig/server/lib/config.inc.php');
+		$code = php_strip_whitespace('/usr/local/rivocp/server/lib/config.inc.php');
 		
-		$ispc_config = self::parseConfig($code);
+		$rivocp_config = self::parseConfig($code);
 		
-		if(is_array($ispc_config) && !empty($ispc_config)) {
-			self::$ispc_config = $ispc_config;
+		if(is_array($rivocp_config) && !empty($rivocp_config)) {
+			self::$rivocp_config = $rivocp_config;
 		}
 		
-		return $ispc_config;
+		return $rivocp_config;
 	}
 	
 	/**

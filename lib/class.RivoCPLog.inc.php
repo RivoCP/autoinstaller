@@ -14,7 +14,7 @@ class RivoCPLog {
 	const PRIO_ERROR = 3;
 	
 	private static $priority = self::PRIO_INFO;
-	private static $logfile = 'ispconfig.log';
+	private static $logfile = 'rivocp.log';
 
 	const PRIORITY_TEXT = array(
 		0 => 'DEBUG',
@@ -41,7 +41,7 @@ class RivoCPLog {
 		}
 		
 		if(!$filename) {
-			self::$logfile = 'ispconfig.log';
+			self::$logfile = 'rivocp.log';
 		} else {
 			self::$logfile = $filename;
 		}
