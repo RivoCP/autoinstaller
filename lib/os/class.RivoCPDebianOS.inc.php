@@ -2613,6 +2613,27 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			return;
 		}
 
+		// Provision Beszel sync superuser and disable public user registration (RivoCP-only accounts)
+		if(!is_dir('/etc/rivocpd')) {
+			mkdir('/etc/rivocpd', 0750, true);
+		}
+		$su_file = '/etc/rivocpd/beszel-superuser.json';
+		$su_email = 'rivocp-sync@' . $host_name;
+		$su_pass = '';
+		if(is_file($su_file)) {
+			$existing_su = json_decode((string) @file_get_contents($su_file), true);
+			if(is_array($existing_su) && !empty($existing_su['password'])) {
+				$su_pass = (string) $existing_su['password'];
+			}
+		}
+		if($su_pass === '') {
+			$su_pass = 'Rv!' . bin2hex(random_bytes(16));
+			file_put_contents($su_file, json_encode(array('email' => $su_email, 'password' => $su_pass), JSON_PRETTY_PRINT) . "\n");
+			chmod($su_file, 0640);
+			$panel_grp = ($this->exec('getent group rivocp >/dev/null 2>&1') !== false) ? 'rivocp' : 'www-data';
+			$this->exec('chown root:' . escapeshellarg($panel_grp) . ' ' . escapeshellarg($su_file) . ' 2>/dev/null || true');
+		}
+
 		$unit = "[Unit]\n"
 			. "Description=Beszel Monitoring Hub\n"
 			. "After=network-online.target\n"
@@ -2620,6 +2641,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			. "[Service]\n"
 			. "Type=simple\n"
 			. "WorkingDirectory=/opt/beszel\n"
+			. "Environment=\"USER_CREATION=false\"\n"
 			. "ExecStart=/opt/beszel/beszel serve --http 0.0.0.0:8090\n"
 			. "Restart=always\n"
 			. "RestartSec=5\n"
@@ -2631,7 +2653,12 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		chmod('/etc/systemd/system/beszel-hub.service', 0644);
 
 		$this->exec('systemctl daemon-reload && systemctl enable --now beszel-hub.service 2>&1');
-		RivoCPLog::info('Beszel Monitoring Hub ready at http://' . $host_name . ':8090', true);
+		$this->exec('sleep 2 && /opt/beszel/beszel --dir /opt/beszel/beszel_data superuser upsert ' . escapeshellarg($su_email) . ' ' . escapeshellarg($su_pass) . ' >/dev/null 2>&1 || true');
+		// Sync active RivoCP admins into Beszel and lock PocketBase users createRule
+		if(is_file('/usr/local/rivocp/panel/artisan')) {
+			$this->exec('cd /usr/local/rivocp/panel && php artisan tinker --execute=' . escapeshellarg('$s = App\Models\IntegratedService::forService("beszel"); if ($s) { app(App\Services\BeszelUserSyncService::class)->sync($s, true, true); }') . ' >/dev/null 2>&1 || true');
+		}
+		RivoCPLog::info('Beszel Monitoring Hub ready at http://' . $host_name . ':8090 (public registration disabled, RivoCP-only users)', true);
 	}
 
 	/**

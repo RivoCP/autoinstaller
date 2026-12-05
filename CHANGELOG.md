@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Security
+- **Beszel Registration Disabled by Default (`installBeszel`):** Configures `USER_CREATION=false` in `beszel-hub.service`, provisions a local sync superuser (`/etc/rivocpd/beszel-superuser.json`, `0640 root:rivocp`), locks PocketBase `users.createRule`, and syncs active RivoCP admins automatically so no public Beszel sign-up is exposed.
 - Added [`SECURITY.md`](SECURITY.md), [`.github/CODEOWNERS`](.github/CODEOWNERS), [`.github/dependabot.yml`](.github/dependabot.yml), and dedicated [`.github/workflows/security.yml`](.github/workflows/security.yml) (CodeQL `actions` & `javascript-typescript`, Trivy SARIF vuln/misconfig/secret scan, OpenSSF Scorecard) with `step-security/harden-runner@v2` and least-privilege permissions.
 - Upgraded branding assets ([`.github/assets/logo.png`](.github/assets/logo.png), [`.github/assets/logo.svg`](.github/assets/logo.svg), [`.github/assets/social-banner.png`](.github/assets/social-banner.png)) to the new RivoCP flowing-R multi-server cluster identity (< 1 MB).
 
@@ -19,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Cleaner, Full-Color Terminal UX (`rivocp-ai.sh`, `class.RivoCPLog.inc.php`, `class.RivoCP.inc.php`):** Silenced noisy `apt-get`/`needrestart` bootstrap output into `/root/rivocp-install-log/bootstrap.log`, added a structured colorized `Installation Plan` summary tree, and upgraded `RivoCPLog` with color-coded `✓` (green), `→` (cyan/white), `⚠` (yellow), and `✗` (red) status output.
 
 ### Added
+- **Beszel Registration Lock-Down & Automatic RivoCP Admin Sync (`installBeszel`):** Sets `USER_CREATION=false` in `beszel-hub.service`, provisions `/etc/rivocpd/beszel-superuser.json` (`0640 root:rivocp`) via `beszel superuser upsert`, and immediately locks PocketBase `users.createRule` while syncing active RivoCP admins so public signup is completely disabled.
 - **1-Command Self-Updater CLI (`/usr/local/bin/rivocp-update` via `rivocp-update.sh`):** Atomically updates Panel v2 (preserving `.env`/`storage`), applies fork SQL migrations, updates `rivocpd` with `--version` check and automatic rollback on failure.
 - **Auto-Registration of SnappyMail & Beszel SSO in RivoCP Panel:** Deploys `/var/lib/snappymail/rivocp-sso.php` (HMAC-SHA256 bridge) and automatically registers SnappyMail & Beszel in `rivo_integrated_services` with encrypted secrets during Panel v2 bootstrap.
 - **SnappyMail Modern Webmail (`--webmail=snappymail|roundcube|none`, default `snappymail`):** Added full SnappyMail support (`https://github.com/the-djmaze/snappymail`) with pre-configured local IMAP/SMTP/ManageSieve profile, Apache2 & NGINX `/webmail` configs (blocking `/webmail/data`), TUI wizard selection, and `System & Installation Overview` display.
