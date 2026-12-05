@@ -2085,7 +2085,9 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			$this->installUnattendedUpgrades();
 		}
 
-		if ((RivoCP::shallInstall('mail') && RivoCP::shallInstall('roundcube')) || (RivoCP::wantsRoundcube())) {
+		if(RivoCP::getWebmailClient() === 'snappymail') {
+			$this->installSnappyMail($host_name);
+		} elseif(RivoCP::getWebmailClient() === 'roundcube') {
 			$this->installRoundcube($mysql_root_pw);
 		}
 
@@ -2267,9 +2269,10 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		}
 
 		if(!is_file('/usr/local/ispconfig/server/lib/config.inc.php')) {
-			$tail = is_string($result) ? implode("\n", array_slice(explode("\n", trim($result)), -25)) : '(no output)';
-			RivoCPLog::error("RivoCP install.php did not create /usr/local/ispconfig/server/lib/config.inc.php.\nLast installer output:\n" . $tail, true);
-			throw new RivoCPOSException('RivoCP core install.php did not complete cleanly. Check log above.');
+			$tail = is_string($result) ? implode("\n", array_slice(explode("\n", trim($result)), -30)) : '(no output)';
+			RivoCPLog::error('RivoCP install.php did not create /usr/local/ispconfig/server/lib/config.inc.php.', true);
+			fwrite(STDERR, "\n--- install.php output (last 30 lines) ---\n" . $tail . "\n------------------------------------------\n");
+			throw new RivoCPOSException('RivoCP core install.php did not complete cleanly. See output above.');
 		}
 
 		if(RivoCP::shallInstall('web')) {
@@ -2433,6 +2436,80 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		RivoCPLog::info('Your MySQL root password is: ' . $mysql_root_pw, true);
 
 		return true;
+	}
+
+	/**
+	 * Install SnappyMail (https://github.com/the-djmaze/snappymail) as fast, modern webmail at /webmail
+	 * with pre-configured local IMAP/SMTP/Sieve settings and hardened data/ directory protection.
+	 */
+	protected function installSnappyMail($host_name) {
+		RivoCPLog::info('Installing SnappyMail modern webmail (/webmail).', true);
+
+		$install_dir = '/var/lib/snappymail';
+		$data_dir = $install_dir . '/data';
+		if(!is_dir($install_dir)) {
+			mkdir($install_dir, 0755, true);
+		}
+
+		$cmd = 'curl -fsSL https://snappymail.eu/repository/latest.tar.gz | tar -xz -C ' . escapeshellarg($install_dir) . ' 2>&1';
+		if($this->exec($cmd) === false || !is_file($install_dir . '/index.php')) {
+			RivoCPLog::warn('Failed to download SnappyMail archive. Skipping SnappyMail.', true);
+			return;
+		}
+
+		// Pre-configure default local IMAP/SMTP/ManageSieve domain profile
+		$domains_dir = $data_dir . '/_data_/_default_/domains';
+		if(!is_dir($domains_dir)) {
+			mkdir($domains_dir, 0750, true);
+		}
+		$default_domain_cfg = json_encode(array(
+			'IMAP' => array('host' => '127.0.0.1', 'port' => 143, 'type' => 2, 'shortLogin' => false),
+			'SMTP' => array('host' => '127.0.0.1', 'port' => 587, 'type' => 2, 'shortLogin' => false, 'useAuth' => true),
+			'Sieve' => array('host' => '127.0.0.1', 'port' => 4190, 'type' => 2, 'enabled' => true),
+		), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n";
+		file_put_contents($domains_dir . '/default.json', $default_domain_cfg);
+
+		$this->exec('chown -R www-data:www-data ' . escapeshellarg($install_dir) . ' && chmod 0750 ' . escapeshellarg($data_dir));
+
+		// Apache2 alias configuration
+		if(is_dir('/etc/apache2/conf-available')) {
+			$apache_conf = "# Managed by RivoCP AutoInstaller — SnappyMail\n"
+				. "Alias /webmail /var/lib/snappymail\n\n"
+				. "<Directory /var/lib/snappymail>\n"
+				. "    Options -Indexes +FollowSymLinks\n"
+				. "    AllowOverride All\n"
+				. "    Require all granted\n"
+				. "</Directory>\n\n"
+				. "<Directory /var/lib/snappymail/data>\n"
+				. "    Require all denied\n"
+				. "</Directory>\n";
+			file_put_contents('/etc/apache2/conf-available/snappymail.conf', $apache_conf);
+			$this->exec('a2enconf snappymail >/dev/null 2>&1 || true');
+		}
+
+		// NGINX snippet configuration
+		if(is_dir('/etc/nginx')) {
+			if(!is_dir('/etc/nginx/snippets')) {
+				mkdir('/etc/nginx/snippets', 0755, true);
+			}
+			$nginx_conf = "# Managed by RivoCP AutoInstaller — SnappyMail\n"
+				. "location ^~ /webmail/data {\n"
+				. "    deny all;\n"
+				. "    return 403;\n"
+				. "}\n\n"
+				. "location /webmail {\n"
+				. "    alias /var/lib/snappymail;\n"
+				. "    index index.php;\n"
+				. "    location ~ \\.php$ {\n"
+				. "        include fastcgi_params;\n"
+				. "        fastcgi_param SCRIPT_FILENAME \$request_filename;\n"
+				. "        fastcgi_pass unix:/run/php/php-fpm.sock;\n"
+				. "    }\n"
+				. "}\n";
+			file_put_contents('/etc/nginx/snippets/snappymail.conf', $nginx_conf);
+		}
+
+		RivoCPLog::info('SnappyMail webmail configured at https://' . $host_name . '/webmail', true);
 	}
 
 	/**

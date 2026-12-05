@@ -199,14 +199,24 @@ run_tui_wizard() {
 		[ -n "$PHP_VERS" ] || PHP_VERS="8.3,8.4"
 	fi
 
+	local WEBMAIL_MODE="none"
+	if [ "$ROLE" = "all" ] || [ "$ROLE" = "mail" ] || [ "$ROLE" = "web" ]; then
+		WEBMAIL_MODE=$("$TUI_BIN" --backtitle "RivoCP AutoInstaller — Interactive Setup" \
+			--title "Webmail-Client auswählen" \
+			--menu "Welcher Webmail-Client soll unter /webmail installiert werden?" 13 74 3 \
+			"snappymail" "SnappyMail (Schnell, modern, Sieve, Dark-Mode — Empfohlen)" \
+			"roundcube"  "Roundcube (Klassischer Webmail-Client)" \
+			"none"       "Keinen Webmail-Client installieren" \
+			3>&1 1>&2 2>&3 < /dev/tty) || fail "Installation vom Benutzer abgebrochen."
+	fi
+
 	local EXTRAS
 	EXTRAS=$("$TUI_BIN" --backtitle "RivoCP AutoInstaller — Interactive Setup" \
-		--title "5/5 Komponenten & Extras (Leertaste = Auswahl)" \
-		--checklist "Zusätzliche Module auswählen:" 17 74 8 \
+		--title "Komponenten & Extras (Leertaste = Auswahl)" \
+		--checklist "Zusätzliche Module auswählen:" 16 74 7 \
 		"panel"     "RivoCP Panel v2 (Laravel + Filament 5)" ON \
 		"firewall"  "UFW Firewall verwalten" ON \
 		"pma"       "phpMyAdmin installieren" ON \
-		"roundcube" "Roundcube Webmail installieren" ON \
 		"ftp"       "Pure-FTPd (FTPS TLS=2)" ON \
 		"jailkit"   "Jailkit SSH-Chroot" ON \
 		"quota"     "Dateisystem-Quota aktivieren" OFF \
@@ -233,13 +243,12 @@ run_tui_wizard() {
 	if [ "$WEB_MODE" != "none" ]; then
 		FORWARD_ARGS+=("--use-php=${PHP_VERS}")
 	fi
-	FORWARD_ARGS+=("--ids=${IDS_MODE}" "--lang=de")
+	FORWARD_ARGS+=("--ids=${IDS_MODE}" "--webmail=${WEBMAIL_MODE}" "--lang=de")
 
 	local EXTRAS_NORM=" $(echo "$EXTRAS" | tr -d '"' | tr '\n' ' ') "
 	case "$EXTRAS_NORM" in *" panel "*)     ;; *) FORWARD_ARGS+=(--no-panel) ;; esac
 	case "$EXTRAS_NORM" in *" firewall "*)  ;; *) FORWARD_ARGS+=(--no-firewall) ;; esac
 	case "$EXTRAS_NORM" in *" pma "*)       ;; *) FORWARD_ARGS+=(--no-pma) ;; esac
-	case "$EXTRAS_NORM" in *" roundcube "*) ;; *) FORWARD_ARGS+=(--no-roundcube) ;; esac
 	case "$EXTRAS_NORM" in *" ftp "*)       ;; *) FORWARD_ARGS+=(--no-ftp) ;; esac
 	case "$EXTRAS_NORM" in *" jailkit "*)   ;; *) FORWARD_ARGS+=(--no-jailkit) ;; esac
 	case "$EXTRAS_NORM" in *" quota "*)     ;; *) FORWARD_ARGS+=(--no-quota) ;; esac

@@ -34,6 +34,8 @@ curl -fsSL https://raw.githubusercontent.com/RivoCP/autoinstaller/main/rivocp-ai
 ### Modern Options
 - **Go Agent (`rivocpd`)**: Always installed as the sole node daemon (`RivoCP/agent` + hardened systemd unit; legacy PHP daemon crons are disabled automatically)
 - `--ids=crowdsec|fail2ban|none` — Intrusion Prevention (default: `crowdsec` + `crowdsec-firewall-bouncer-nftables`)
+- `--webmail=snappymail|roundcube|none` — Modern Webmail at `/webmail` (default: `snappymail` — pre-configured for local IMAP/SMTP/Sieve)
+- `--beszel` — Optional Beszel Monitoring Hub (port `8090`) alongside native `rivocpd` Auto-Heal
 - `--use-hybrid` — NGINX HTTP/2+3 QUIC frontend reverse proxy → Apache2 backend (`127.0.0.1:8088`)
 - `--use-nginx` — Native NGINX + PHP-FPM
 - `--use-php=8.3,8.4` — Multi-PHP-FPM versions (default: `8.3,8.4`; available: `7.4`–`8.5` or `system`)

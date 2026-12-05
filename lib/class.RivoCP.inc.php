@@ -249,6 +249,19 @@ class RivoCP {
 		return isset($_GET['beszel']) && $_GET['beszel'];
 	}
 
+	public static function getWebmailClient() {
+		if(isset($_GET['webmail']) && in_array($_GET['webmail'], array('snappymail', 'roundcube', 'none'), true)) {
+			return $_GET['webmail'];
+		}
+		if(self::wantsRoundcube()) {
+			return 'roundcube';
+		}
+		if(!self::shallInstall('mail') || !self::shallInstall('roundcube')) {
+			return 'none';
+		}
+		return 'snappymail';
+	}
+
 	public static function getMonitAlertEmail() {
 		if(isset($_GET['monit-alert-email']) && $_GET['monit-alert-email']) {
 			return $_GET['monit-alert-email'];
@@ -363,6 +376,7 @@ Possible arguments are:
 	--use-nginx		->Use NGINX webserver instead of Apache2.
 	--use-hybrid	->Use Hybrid mode (NGINX HTTP/2+3 QUIC frontend reverse proxy -> Apache2 backend).
 	--ids			->Select intrusion prevention system: --ids=<crowdsec|fail2ban|none> (default: crowdsec).
+	--webmail		->Select webmail client: --webmail=<snappymail|roundcube|none> (default: snappymail).
 	--beszel		->Install Beszel lightweight Go monitoring Hub (port 8090) & Agent (modern Monit alternative).
 	--no-panel		->Skip installing the modern Laravel/Filament 5 RivoCP Panel v2 (/usr/local/ispconfig/panel).
 	--use-amavis	->Use Amavis instead of Rspamd for mail filtering.
@@ -415,7 +429,7 @@ Possible arguments are:
 
 		$valid_args = array(
 			'help', 'debug', 'interactive',
-			'use-nginx', 'use-hybrid', 'ids', 'use-amavis', 'use-php', 'use-unbound', 'use-ftp-ports', 'use-certbot',
+			'use-nginx', 'use-hybrid', 'ids', 'webmail', 'use-amavis', 'use-php', 'use-unbound', 'use-ftp-ports', 'use-certbot',
 			'unattended-upgrades', 'roundcube', 'monit', 'monit-alert-email', 'beszel',
 			'ssh-port', 'ssh-permit-root', 'ssh-password-authentication', 'ssh-harden',
 			'channel', 'lang',
@@ -438,6 +452,9 @@ Possible arguments are:
 			self::printHelp();
 			exit;
 		} elseif(isset($_GET['ids']) && !in_array($_GET['ids'], array('crowdsec', 'fail2ban', 'none'), true)) {
+			self::printHelp();
+			exit;
+		} elseif(isset($_GET['webmail']) && !in_array($_GET['webmail'], array('snappymail', 'roundcube', 'none'), true)) {
 			self::printHelp();
 			exit;
 		} elseif(isset($_GET['lang']) && !in_array($_GET['lang'], array('de', 'en'), true)) {
@@ -492,11 +509,16 @@ Possible arguments are:
 		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>IDS / IPS </white> : " . $idsLabel . "\n");
 		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Monitoring</white> : <lightgreen>rivocpd Auto-Heal</lightgreen>" . (self::wantsBeszel() ? ' + <lightgreen>Beszel Hub & Agent (:8090)</lightgreen>' : '') . "\n");
 		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>SSL / ACME</white> : <lightgreen>" . $sslClient . "</lightgreen>\n");
+		$webmailLabel = match(self::getWebmailClient()) {
+			'snappymail' => '<lightgreen>SnappyMail (/webmail)</lightgreen>',
+			'roundcube' => '<lightyellow>Roundcube (/webmail)</lightyellow>',
+			default => '<darkgrey>Disabled</darkgrey>',
+		};
+		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Webmail   </white> : " . $webmailLabel . "\n");
 		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Extras    </white> : "
 			. "FTP=" . (self::shallInstall('ftp') ? '<lightgreen>yes</lightgreen>' : '<darkgrey>no</darkgrey>') . " | "
 			. "UFW=" . (self::shallInstall('firewall') ? '<lightgreen>yes</lightgreen>' : '<darkgrey>no</darkgrey>') . " | "
-			. "phpMyAdmin=" . (self::shallInstall('pma') ? '<lightgreen>yes</lightgreen>' : '<darkgrey>no</darkgrey>') . " | "
-			. "Roundcube=" . ((self::shallInstall('mail') && self::shallInstall('roundcube')) || self::wantsRoundcube() ? '<lightgreen>yes</lightgreen>' : '<darkgrey>no</darkgrey>') . "\n");
+			. "phpMyAdmin=" . (self::shallInstall('pma') ? '<lightgreen>yes</lightgreen>' : '<darkgrey>no</darkgrey>') . "\n");
 		print PXBashColor::getString("<darkgrey>└─ Ready to configure server</darkgrey>\n\n");
 
 		if(!isset($_GET['i-know-what-i-am-doing']) || !$_GET['i-know-what-i-am-doing']) {

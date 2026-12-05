@@ -163,7 +163,11 @@ class RivoCPLog {
 		fclose($fp);
 		
 		if($output === true) {
-			$clean = trim(PXBashColor::getCleanString($message));
+			try {
+				$clean = trim(PXBashColor::getCleanString($message));
+			} catch(Exception $e) {
+				$clean = trim($message);
+			}
 			$rendered = $message;
 
 			if($priority === self::PRIO_ERROR) {
@@ -195,7 +199,11 @@ class RivoCPLog {
 			if($priority >= self::PRIO_WARN) {
 				 $add_message .= ' <darkgrey>(' . $caller['file'] . ':' . $caller['line'] . ')</darkgrey>';
 			}
-			print PXBashColor::getString($pre . ' ' . $rendered . $add_message . "\n");
+			try {
+				print PXBashColor::getString($pre . ' ' . $rendered . $add_message . "\n");
+			} catch(Exception $e) {
+				print '  [' . self::PRIORITY_TEXT[$priority] . '] ' . $message . "\n";
+			}
 		}
 	}
 	
