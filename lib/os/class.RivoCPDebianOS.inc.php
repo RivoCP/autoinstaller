@@ -2899,20 +2899,49 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		$server_id = ($rivocp_config && isset($rivocp_config['server_id'])) ? intval($rivocp_config['server_id']) : 1;
 
 		if(!is_dir($cfg_dir)) {
-			mkdir($cfg_dir, 0750, true);
+			mkdir($cfg_dir, 0751, true);
 		}
+		@chmod($cfg_dir, 0751);
+
+		// Ensure acme.sh is in PATH for rivocpd's native Let's Encrypt renewal cron and ACME webroot is traversable by NGINX
+		if(is_file('/root/.acme.sh/acme.sh') && !file_exists('/usr/local/bin/acme.sh')) {
+			@symlink('/root/.acme.sh/acme.sh', '/usr/local/bin/acme.sh');
+		}
+		if(is_dir('/usr/local/rivocp/interface')) {
+			@chmod('/usr/local/rivocp/interface', 0755);
+		}
+
+		// Issue a dedicated Sanctum Bearer token for rivocpd so it immediately polls /api/v1/agent/jobs & pushes telemetry
+		$panel_api_token = '';
+		if(is_file('/usr/local/rivocp/panel/artisan')) {
+			$tok_cmd = 'sudo -u rivocp HOME=/tmp php /usr/local/rivocp/panel/artisan tinker --execute='
+				. escapeshellarg('$u = App\Models\RivoUser::where("typ","admin")->first(); if ($u) { $u->tokens()->where("name","rivocpd-node-' . $server_id . '")->delete(); echo $u->createToken("rivocpd-node-' . $server_id . '")->plainTextToken; }')
+				. ' 2>/dev/null | tail -n 1';
+			$raw_tok = trim((string) shell_exec($tok_cmd));
+			if(preg_match('/^\d+\|[A-Za-z0-9]+$/', $raw_tok)) {
+				$panel_api_token = $raw_tok;
+			}
+		}
+
 		if(!is_file($cfg_file)) {
 			$agent_cfg = json_encode(array(
 				'server_id' => $server_id,
 				'node_name' => $host_name,
 				'panel_api_url' => 'https://' . $host_name . ':8080/api/v1',
-				'panel_api_token' => '',
+				'panel_api_token' => $panel_api_token,
 				'poll_interval' => '3s',
 				'monitor_interval' => '30s',
 				'dry_run' => false,
 			), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n";
 			file_put_contents($cfg_file, $agent_cfg);
 			chmod($cfg_file, 0600);
+		} elseif($panel_api_token !== '') {
+			$existing = json_decode((string) @file_get_contents($cfg_file), true);
+			if(is_array($existing) && empty($existing['panel_api_token'])) {
+				$existing['panel_api_token'] = $panel_api_token;
+				file_put_contents($cfg_file, json_encode($existing, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+				chmod($cfg_file, 0600);
+			}
 		}
 
 		$unit = "[Unit]\n"
