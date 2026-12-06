@@ -2509,8 +2509,9 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 
 		// Deploy HMAC-SHA256 SSO bridge for 1-click RivoCP Panel -> SnappyMail login
 		if(!is_dir('/etc/rivocpd')) {
-			mkdir('/etc/rivocpd', 0750, true);
+			mkdir('/etc/rivocpd', 0751, true);
 		}
+		@chmod('/etc/rivocpd', 0751);
 		$sso_key_file = '/etc/rivocpd/snappymail-sso.key';
 		if(!is_file($sso_key_file)) {
 			file_put_contents($sso_key_file, bin2hex(random_bytes(32)));
@@ -2615,8 +2616,9 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 
 		// Provision Beszel sync superuser and disable public user registration (RivoCP-only accounts)
 		if(!is_dir('/etc/rivocpd')) {
-			mkdir('/etc/rivocpd', 0750, true);
+			mkdir('/etc/rivocpd', 0751, true);
 		}
+		@chmod('/etc/rivocpd', 0751);
 		$su_file = '/etc/rivocpd/beszel-superuser.json';
 		$su_email = 'rivocp-sync@' . $host_name;
 		$su_pass = '';
