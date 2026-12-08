@@ -82,8 +82,8 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 ok "Running as root"
 
-if ! command -v apt-get >/dev/null 2>&1; then
-	fail "apt-get not found. Supported OS: Debian 11/12/13 and Ubuntu 22.04/24.04/26.04 LTS."
+if ! command -v apt-get >/dev/null 2>&1 && ! command -v dnf >/dev/null 2>&1; then
+	fail "Neither apt-get nor dnf found. Supported OS: Debian 11/12/13, Ubuntu 22.04/24.04/26.04 LTS, and Enterprise Linux 9/10 (AlmaLinux/Rocky/RHEL)."
 fi
 
 if [ -r /etc/os-release ]; then

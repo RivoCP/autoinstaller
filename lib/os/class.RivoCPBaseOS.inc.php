@@ -23,7 +23,8 @@ class RivoCPBaseOS {
 				if(!isset($os['ID']) || !$os['ID']) {
 					throw new RivoCPOSException('Detection of OS failed.');
 				}
-				if($os['ID'] !== 'debian' && $os['ID'] !== 'ubuntu') {
+				$elDistros = array('almalinux', 'rocky', 'rhel');
+				if($os['ID'] !== 'debian' && $os['ID'] !== 'ubuntu' && !in_array($os['ID'], $elDistros, true)) {
 					throw new RivoCPOSException($os['ID'] . ' is not a supported distribution.');
 				}
 
@@ -47,6 +48,13 @@ class RivoCPBaseOS {
 					if(!in_array($os['VERSION_ID'], array('22.04', '24.04', '26.04'))) {
 						throw new RivoCPOSException('Version ' . $os['VERSION_ID'] . ' is not supported for ' . $os['ID']);
 					}
+				} elseif(in_array($os['ID'], $elDistros, true)) {
+					$major = explode('.', (string) $os['VERSION_ID'])[0];
+					if(!in_array($major, array('9', '10'), true)) {
+						throw new RivoCPOSException('Version ' . $os['VERSION_ID'] . ' is not supported for ' . $os['ID'] . ' (supported: EL 9 & EL 10).');
+					}
+					$os['ID'] = 'el';
+					$os['VERSION_ID'] = $major;
 				} else {
 					// cannot be reached, but just to be on the safe side ...
 					throw new RivoCPOSException($os['ID'] . ' is not a supported distribution.');
