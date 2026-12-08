@@ -2644,23 +2644,73 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			. "Type=simple\n"
 			. "WorkingDirectory=/opt/beszel\n"
 			. "Environment=\"USER_CREATION=false\"\n"
-			. "ExecStart=/opt/beszel/beszel serve --http 0.0.0.0:8090\n"
+			. "ExecStart=/opt/beszel/beszel serve --http 127.0.0.1:8091\n"
 			. "Restart=always\n"
 			. "RestartSec=5\n"
-			. "MemoryMax=128M\n"
+			. "MemoryMax=256M\n"
 			. "PrivateTmp=true\n\n"
 			. "[Install]\n"
 			. "WantedBy=multi-user.target\n";
 		file_put_contents('/etc/systemd/system/beszel-hub.service', $unit);
 		chmod('/etc/systemd/system/beszel-hub.service', 0644);
 
+		// Deploy zero-login PocketBase SSO bridge for embedded RivoCP iframe (:8090 -> 127.0.0.1:8091)
+		if(!is_dir('/var/www/rivocp-beszel-sso')) {
+			mkdir('/var/www/rivocp-beszel-sso', 0755, true);
+		}
+		file_put_contents('/var/www/rivocp-beszel-sso/rivocp-sso.html',
+			"<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>RivoCP Beszel SSO</title></head><body><script>\n"
+			. "try{const h=location.hash||'';if(h.startsWith('#pb=')){const b=h.slice(4).replace(/-/g,'+').replace(/_/g,'/');const p=b.length%4?'='.repeat(4-(b.length%4)):'';const j=atob(b+p);const o=JSON.parse(j);if(o&&o.token){localStorage.setItem('pocketbase_auth',j);}}}catch(e){}\n"
+			. "location.replace('/');\n</script></body></html>\n"
+		);
+		chmod('/var/www/rivocp-beszel-sso/rivocp-sso.html', 0644);
+
+		if(is_dir('/etc/nginx/sites-available') && is_file('/usr/local/rivocp/interface/ssl/rivoserver.crt')) {
+			$beszelVhost = "server {\n"
+				. "    listen 8090 ssl;\n"
+				. "    listen [::]:8090 ssl ipv6only=on;\n"
+				. "    http2 on;\n"
+				. "    ssl_protocols TLSv1.2 TLSv1.3;\n"
+				. "    ssl_certificate /usr/local/rivocp/interface/ssl/rivoserver.crt;\n"
+				. "    ssl_certificate_key /usr/local/rivocp/interface/ssl/rivoserver.key;\n"
+				. "    error_page 497 https://\$host:8090\$request_uri;\n"
+				. "    server_name _;\n"
+				. "    location = /rivocp-sso.html {\n"
+				. "        alias /var/www/rivocp-beszel-sso/rivocp-sso.html;\n"
+				. "        add_header Cache-Control \"no-store\";\n"
+				. "        add_header Content-Security-Policy \"frame-ancestors https://{$host_name}:8080 'self';\" always;\n"
+				. "    }\n"
+				. "    location / {\n"
+				. "        proxy_pass http://127.0.0.1:8091;\n"
+				. "        proxy_http_version 1.1;\n"
+				. "        proxy_set_header Upgrade \$http_upgrade;\n"
+				. "        proxy_set_header Connection \"upgrade\";\n"
+				. "        proxy_set_header Host \$host;\n"
+				. "        proxy_set_header X-Real-IP \$remote_addr;\n"
+				. "        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;\n"
+				. "        proxy_set_header X-Forwarded-Proto \$scheme;\n"
+				. "        proxy_read_timeout 3600s;\n"
+				. "        proxy_hide_header X-Frame-Options;\n"
+				. "        proxy_hide_header Content-Security-Policy;\n"
+				. "        add_header Content-Security-Policy \"frame-ancestors https://{$host_name}:8080 'self';\" always;\n"
+				. "    }\n"
+				. "}\n";
+			file_put_contents('/etc/nginx/sites-available/beszel.vhost', $beszelVhost);
+			@symlink('/etc/nginx/sites-available/beszel.vhost', '/etc/nginx/sites-enabled/001-beszel.vhost');
+			$this->exec('nginx -t >/dev/null 2>&1 && systemctl reload nginx >/dev/null 2>&1 || true');
+		}
+
+		// Install local beszel-agent binary for live host CPU/RAM/Disk/Service telemetry
+		$agent_url = 'https://github.com/henrygd/beszel/releases/latest/download/beszel-agent_linux_' . $arch . '.tar.gz';
+		$this->exec('curl -fsSL ' . escapeshellarg($agent_url) . ' | tar -xz -C /usr/local/bin beszel-agent && chmod 0755 /usr/local/bin/beszel-agent >/dev/null 2>&1 || true');
+
 		$this->exec('systemctl daemon-reload && systemctl enable --now beszel-hub.service 2>&1');
 		$this->exec('sleep 2 && /opt/beszel/beszel --dir /opt/beszel/beszel_data superuser upsert ' . escapeshellarg($su_email) . ' ' . escapeshellarg($su_pass) . ' >/dev/null 2>&1 || true');
 		// Sync active RivoCP admins into Beszel and lock PocketBase users createRule
 		if(is_file('/usr/local/rivocp/panel/artisan')) {
-			$this->exec('cd /usr/local/rivocp/panel && php artisan tinker --execute=' . escapeshellarg('$s = App\Models\IntegratedService::forService("beszel"); if ($s) { app(App\Services\BeszelUserSyncService::class)->sync($s, true, true); }') . ' >/dev/null 2>&1 || true');
+			$this->exec('cd /usr/local/rivocp/panel && sudo -u rivocp php -r ' . escapeshellarg('require "vendor/autoload.php"; $app = require "bootstrap/app.php"; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); $s = App\Models\IntegratedService::forService("beszel"); if ($s) { app(App\Services\BeszelUserSyncService::class)->sync($s, true, true); }') . ' >/dev/null 2>&1 || true');
 		}
-		RivoCPLog::info('Beszel Monitoring Hub ready at http://' . $host_name . ':8090 (public registration disabled, RivoCP-only users)', true);
+		RivoCPLog::info('Beszel Monitoring Hub ready at https://' . $host_name . ':8090 (TLS + Zero-Login SSO + RivoCP-only users)', true);
 	}
 
 	/**
@@ -2944,6 +2994,16 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			}
 		}
 
+		// Ensure persistent Trivy CVE cache directory on disk (never inside PrivateTmp tmpfs)
+		if(!is_dir('/var/cache/trivy')) {
+			mkdir('/var/cache/trivy', 0755, true);
+		}
+
+		// Install Security Audit CLI scanners (Lynis, testssl.sh, Trivy)
+		$this->exec('DEBIAN_FRONTEND=noninteractive apt-get install -y -qq lynis testssl.sh >/dev/null 2>&1 || true');
+		$this->exec('if [ ! -e /usr/local/bin/testssl.sh ] && [ -x /usr/bin/testssl ]; then ln -sf /usr/bin/testssl /usr/local/bin/testssl.sh; fi');
+		$this->exec('if ! command -v trivy >/dev/null 2>&1; then TV=$(curl -fsSL https://api.github.com/repos/aquasecurity/trivy/releases/latest | grep -Po \'"tag_name": "v\\K[^"]*\'); [ -n "$TV" ] && curl -fsSL "https://github.com/aquasecurity/trivy/releases/download/v${TV}/trivy_${TV}_Linux-64bit.tar.gz" | tar -xz -C /usr/local/bin trivy && chmod 0755 /usr/local/bin/trivy; fi >/dev/null 2>&1 || true');
+
 		$unit = "[Unit]\n"
 			. "Description=RivoCP Provisioning & Realtime Monitoring Agent (Go)\n"
 			. "After=network-online.target mariadb.service\n"
@@ -2951,9 +3011,9 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			. "[Service]\n"
 			. "Type=simple\n"
 			. "ExecStart=/usr/local/bin/rivocpd --config /etc/rivocpd/config.json\n"
+			. "Environment=\"TRIVY_CACHE_DIR=/var/cache/trivy\"\n"
 			. "Restart=always\n"
 			. "RestartSec=3\n"
-			. "MemoryMax=128M\n"
 			. "PrivateTmp=true\n"
 			. "ProtectKernelTunables=true\n"
 			. "ProtectControlGroups=true\n"
