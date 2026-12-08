@@ -88,8 +88,11 @@ class RivoCP {
 	 * @throws RivoCPClassException
 	 */
 	public static function autoload($class_name) {
-		if(preg_match('/^\w+$/', $class_name) === false) {
-			throw new RivoCPClassException($class_name . ' is not a valid class name.');
+		if(!isset(self::$autoload_files[$class_name]) && !str_starts_with($class_name, 'RivoCP')) {
+			return;
+		}
+		if(preg_match('/^\w+$/', $class_name) !== 1) {
+			return;
 		}
 
 		$class_dir = LIB_DIR;

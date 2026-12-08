@@ -63,9 +63,7 @@ deb http://security.ubuntu.com/ubuntu focal-security multiverse
 				'php-pear',
 				'php-memcache',
 				'php-imagick',
-				'mcrypt',
 				'imagemagick',
-				'libruby',
 				'memcached',
 				'php-apcu'
 			);

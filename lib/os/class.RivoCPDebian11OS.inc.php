@@ -1,6 +1,6 @@
 <?php
 
-require __DIR__ . '/class.RivoCPDebian10OS.inc.php';
+require_once __DIR__ . '/class.RivoCPDebian10OS.inc.php';
 
 /**
  * Description of class
@@ -46,7 +46,7 @@ class RivoCPDebian11OS extends RivoCPDebian10OS {
 	}
 
 	protected function getMySQLUserQueries($mysql_root_pw) {
-		$escaped_pw = preg_replace('/[\'\\\\]/', '\\$1', $mysql_root_pw);
+		$escaped_pw = str_replace(array('\\', '\''), array('\\\\', '\\\''), $mysql_root_pw);
 		$queries = array(
 			'DELETE FROM mysql.user WHERE User=\'\';',
 			'DELETE FROM mysql.user WHERE User=\'root\' AND Host NOT IN (\'localhost\', \'127.0.0.1\', \'::1\');',

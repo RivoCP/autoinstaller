@@ -30,6 +30,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Beszel Lightweight Monitoring Hub (`--beszel` & TUI Wizard):** Added optional Beszel Hub (`beszel-hub.service`, port `8090`) alongside native `rivocpd` Auto-Heal as the modern replacement for Monit.
 
 ### Fixed
+- **5 Real Bugs Discovered & Fixed by the New AutoInstaller Stress Test Suite:**
+  - `RivoCP::autoload()` (`class.RivoCP.inc.php`): stopped throwing `RivoCPClassException` for non-`RivoCP` classes so it cleanly coexists with Composer/SPL autoloaders, and fixed `preg_match('/^\w+$/', $class_name) !== 1`.
+  - `class.RivoCPDebian11OS.inc.php`, `class.RivoCPDebian12OS.inc.php`, `class.RivoCPDebian13OS.inc.php`: switched `require` to `require_once` to prevent fatal `Cannot redeclare class` crashes when loading multiple OS classes in one process.
+  - `getMySQLUserQueries()` (`class.RivoCPDebianOS.inc.php`, `class.RivoCPDebian11OS.inc.php`, `class.RivoCPDebian12OS.inc.php`, `class.RivoCPUbuntu2204OS.inc.php`): fixed broken `preg_replace('/[\'\\\\]/', '\\$1', ...)` (missing capture group `$1` corrupted `'` and `\` in MySQL root passwords) to safe `str_replace(array('\\', '\''), array('\\\\', '\\\''), $mysql_root_pw)`.
+  - `RivoCPDebianOS::getPackagesToInstall()`: initialized `$packages = array()` to prevent PHP 8.x `Undefined variable $packages` on unknown sections, and split `'dns-root-data unbound-anchor unbound'` into 3 clean array elements.
+  - `RivoCPUbuntu2004OS::getPackagesToInstall()` (inherited by Ubuntu 22.04/24.04/26.04): removed obsolete EOL packages `mcrypt` and `libruby` from the `base` section.
 - **CrowdSec Port 8080 Conflict, Panel v2 Vhost & SnappyMail Socket (`class.RivoCPDebianOS.inc.php`, `rivocp-update.sh`):**
   - Reconfigured CrowdSec LAPI (`config.yaml`, `local_api_credentials.yaml`, and `crowdsec-firewall-bouncer.yaml`) from `127.0.0.1:8080` to `127.0.0.1:8085` so port `8080` stays free for RivoCP Panel.
   - Configured NGINX/Apache `:8080` vhost to serve RivoCP Panel v2 (`/usr/local/ispconfig/panel/public`) with `try_files`, `TLSv1.2`/`TLSv1.3`, `http2 on;`, and `ispconfig:ispconfig` ownership for `.env`, `storage/`, and `bootstrap/cache/`.

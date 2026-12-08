@@ -98,7 +98,7 @@ class RivoCPDebianOS extends RivoCPBaseOS {
 	}
 
 	protected function getMySQLUserQueries($mysql_root_pw) {
-		$escaped_pw = preg_replace('/[\'\\\\]/', '\\$1', $mysql_root_pw);
+		$escaped_pw = str_replace(array('\\', '\''), array('\\\\', '\\\''), $mysql_root_pw);
 		$queries = array(
 			'DELETE FROM mysql.user WHERE User=\'\';',
 			'DELETE FROM mysql.user WHERE User=\'root\' AND Host NOT IN (\'localhost\', \'127.0.0.1\', \'::1\');',
@@ -163,6 +163,7 @@ class RivoCPDebianOS extends RivoCPBaseOS {
 	}
 
 	protected function getPackagesToInstall($section) {
+		$packages = array();
 		if($section === 'first') {
 			$packages = array(
 				'dbconfig-common',
@@ -201,7 +202,9 @@ class RivoCPDebianOS extends RivoCPBaseOS {
 
 			if(RivoCP::shallInstall('local-dns')) {
 				if(RivoCP::wantsUnbound()) {
-					$packages[] = 'dns-root-data unbound-anchor unbound';
+					$packages[] = 'dns-root-data';
+					$packages[] = 'unbound-anchor';
+					$packages[] = 'unbound';
 				} else {
 					$packages[] = 'bind9';
 				}

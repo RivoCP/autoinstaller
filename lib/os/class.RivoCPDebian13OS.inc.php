@@ -1,6 +1,6 @@
 <?php
 
-require __DIR__ . '/class.RivoCPDebian12OS.inc.php';
+require_once __DIR__ . '/class.RivoCPDebian12OS.inc.php';
 
 /**
  * Debian 13 (Trixie) specific installer class
