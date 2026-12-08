@@ -3,7 +3,7 @@
 
   # RivoCP AutoInstaller
 
-  **Zero-Config Multi-Server Bare-Metal & VM Installer for [RivoCP](https://github.com/RivoCP/rivocp)**
+  **Zero-Config Multi-Server Bare-Metal & VM Installer for [RivoCP](https://github.com/RivoCP/rivocp) — `v0.0.1` Beta**
 
   [![Code Quality & Security](https://github.com/RivoCP/autoinstaller/actions/workflows/quality.yml/badge.svg)](https://github.com/RivoCP/autoinstaller/actions/workflows/quality.yml)
   [![Security Scanning](https://github.com/RivoCP/autoinstaller/actions/workflows/security.yml/badge.svg)](https://github.com/RivoCP/autoinstaller/actions/workflows/security.yml)
@@ -18,7 +18,7 @@
 
 ## ✨ Overview
 
-Dedicated bare-metal and VM installer for **[RivoCP](https://github.com/RivoCP/rivocp)** supporting **Debian 12–13**, **Ubuntu 22.04–26.04 LTS**, and **AlmaLinux / Rocky Linux 8–10**, with native multi-server role provisioning and Cloudflare Worker bootstrapper (`cloudflare-worker/` for `get.rivocp.com`).
+Dedicated bare-metal and VM installer for **[RivoCP](https://github.com/RivoCP/rivocp)** supporting **Debian 11–13**, **Ubuntu 22.04–26.04 LTS**, and **AlmaLinux / Rocky Linux / RHEL 9–10 (`dnf`)**, with native multi-server role provisioning, full Security Audit Suite (`lynis`, `testssl.sh`, `trivy` + `/var/cache/trivy`), Beszel Zero-Login SSO + `beszel-agent`, and Cloudflare Worker bootstrapper (`cloudflare-worker/` for `get.rivocp.com`).
 
 ## 🚀 Quick Start
 

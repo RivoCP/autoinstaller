@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.0.1] - 2026-12-08
+
+> **First Public Beta (`0.x.x` development series)** — Bare-metal & VM Multi-Server AutoInstaller for Debian 11–13, Ubuntu 22.04–26.04 LTS, and Enterprise Linux 9–10.
+
 ### Security
 - **Beszel Registration Disabled by Default (`installBeszel`):** Configures `USER_CREATION=false` in `beszel-hub.service`, provisions a local sync superuser (`/etc/rivocpd/beszel-superuser.json`, `0640 root:rivocp`), locks PocketBase `users.createRule`, and syncs active RivoCP admins automatically so no public Beszel sign-up is exposed.
 - Added [`SECURITY.md`](SECURITY.md), [`.github/CODEOWNERS`](.github/CODEOWNERS), [`.github/dependabot.yml`](.github/dependabot.yml), and dedicated [`.github/workflows/security.yml`](.github/workflows/security.yml) (CodeQL `actions` & `javascript-typescript`, Trivy SARIF vuln/misconfig/secret scan, OpenSSF Scorecard) with `step-security/harden-runner@v2` and least-privilege permissions.
