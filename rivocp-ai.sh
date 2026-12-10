@@ -203,14 +203,25 @@ run_tui_wizard() {
 		3>&1 1>&2 2>&3 < /dev/tty) || fail "Installation vom Benutzer abgebrochen."
 
 	local WEB_MODE="none"
+	local NGINX_REPO="mainline"
 	if [ "$ROLE" = "all" ] || [ "$ROLE" = "master" ] || [ "$ROLE" = "web" ]; then
 		WEB_MODE=$("$TUI_BIN" --backtitle "RivoCP AutoInstaller — Interactive Setup" \
 			--title "2/5 Webserver-Architektur" \
-			--menu "Welcher Webserver soll eingerichtet werden?" 13 74 3 \
+			--menu "Welcher Webserver soll eingerichtet werden?" 14 76 4 \
 			"hybrid" "Hybrid: NGINX HTTP/2+3 QUIC -> Apache2 Backend (Empfohlen)" \
 			"nginx"  "NGINX nativ + PHP-FPM" \
+			"caddy"  "Caddy (Auto-HTTPS & HTTP/3 QUIC, kein acme.sh nötig)" \
 			"apache" "Apache2 nativ + PHP-FPM" \
 			3>&1 1>&2 2>&3 < /dev/tty) || fail "Installation vom Benutzer abgebrochen."
+		if [ "$WEB_MODE" = "hybrid" ] || [ "$WEB_MODE" = "nginx" ]; then
+			NGINX_REPO=$("$TUI_BIN" --backtitle "RivoCP AutoInstaller — Interactive Setup" \
+				--title "NGINX Paketquelle (nginx.org)" \
+				--menu "Welche NGINX-Paketquelle soll verwendet werden?" 13 76 3 \
+				"mainline" "Offiziell: nginx.org Mainline (HTTP/3 QUIC — Empfohlen)" \
+				"stable"   "Offiziell: nginx.org Stable" \
+				"distro"   "Distribution-Standardpaket (Debian / Ubuntu / EL)" \
+				3>&1 1>&2 2>&3 < /dev/tty) || fail "Installation vom Benutzer abgebrochen."
+		fi
 	fi
 
 	local IDS_MODE
@@ -275,9 +286,11 @@ run_tui_wizard() {
 	esac
 
 	if [ "$WEB_MODE" = "hybrid" ]; then
-		FORWARD_ARGS+=(--use-hybrid)
+		FORWARD_ARGS+=(--use-hybrid "--nginx-repo=${NGINX_REPO}")
 	elif [ "$WEB_MODE" = "nginx" ]; then
-		FORWARD_ARGS+=(--use-nginx)
+		FORWARD_ARGS+=(--use-nginx "--nginx-repo=${NGINX_REPO}")
+	elif [ "$WEB_MODE" = "caddy" ]; then
+		FORWARD_ARGS+=(--use-caddy)
 	fi
 	if [ "$WEB_MODE" != "none" ]; then
 		FORWARD_ARGS+=("--use-php=${PHP_VERS}")

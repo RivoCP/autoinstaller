@@ -2997,6 +2997,40 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 				. "}\n";
 			file_put_contents('/etc/nginx/sites-available/rivocp.vhost', $nginx_panel_vhost);
 			$this->exec('nginx -t >/dev/null 2>&1 && systemctl restart nginx >/dev/null 2>&1 || true');
+		} elseif(is_file($panel_dir . '/vendor/autoload.php') && RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_CADDY) {
+			$caddy_fpm = preg_replace('/^unix:/', '', (string) $fpm_sock);
+			$caddy_panel = "# Managed by RivoCP AutoInstaller — Panel v2 (:8080), /webmail & /phpmyadmin\n"
+				. "https://" . $host_name . ":8080 {\n"
+				. "\ttls /usr/local/rivocp/interface/ssl/rivoserver.crt /usr/local/rivocp/interface/ssl/rivoserver.key\n"
+				. "\tencode zstd gzip\n\n"
+				. "\theader {\n"
+				. "\t\tX-Content-Type-Options \"nosniff\"\n"
+				. "\t\tX-Frame-Options \"SAMEORIGIN\"\n"
+				. "\t\tReferrer-Policy \"strict-origin-when-cross-origin\"\n"
+				. "\t\t-Server\n"
+				. "\t}\n\n"
+				. "\thandle_path /phpmyadmin* {\n"
+				. "\t\troot * /usr/share/phpmyadmin\n"
+				. "\t\tphp_fastcgi unix/" . $caddy_fpm . "\n"
+				. "\t\tfile_server\n"
+				. "\t}\n\n"
+				. "\thandle_path /webmail* {\n"
+				. "\t\troot * /usr/share/snappymail\n"
+				. "\t\tphp_fastcgi unix/" . $caddy_fpm . "\n"
+				. "\t\tfile_server\n"
+				. "\t}\n\n"
+				. "\thandle {\n"
+				. "\t\troot * /usr/local/rivocp/panel/public\n"
+				. "\t\tphp_fastcgi unix/" . $caddy_fpm . "\n"
+				. "\t\tfile_server\n"
+				. "\t}\n"
+				. "}\n";
+			@mkdir('/etc/caddy/sites-available', 0755, true);
+			@mkdir('/etc/caddy/sites-enabled', 0755, true);
+			file_put_contents('/etc/caddy/sites-available/000-rivocp-panel.caddy', $caddy_panel);
+			@unlink('/etc/caddy/sites-enabled/000-rivocp-panel.caddy');
+			@symlink('/etc/caddy/sites-available/000-rivocp-panel.caddy', '/etc/caddy/sites-enabled/000-rivocp-panel.caddy');
+			$this->exec('caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1 && systemctl reload caddy >/dev/null 2>&1 || true');
 		} elseif(is_file($panel_dir . '/vendor/autoload.php') && is_file('/etc/apache2/sites-available/rivocp.vhost')) {
 			$apache_vhost = (string) @file_get_contents('/etc/apache2/sites-available/rivocp.vhost');
 			if($apache_vhost !== '' && strpos($apache_vhost, '/usr/local/rivocp/interface/web') !== false) {
@@ -3004,6 +3038,11 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 				file_put_contents('/etc/apache2/sites-available/rivocp.vhost', $apache_vhost);
 				$this->exec('a2enmod rewrite >/dev/null 2>&1 && systemctl reload apache2 >/dev/null 2>&1 || true');
 			}
+		}
+
+		// Open UDP 443 for HTTP/3 QUIC on NGINX, Hybrid, and Caddy servers
+		if(RivoCP::shallInstall('firewall') && in_array(RivoCP::$WEBSERVER, array(RIVOCP_WEBSERVER_NGINX, RIVOCP_WEBSERVER_HYBRID, RIVOCP_WEBSERVER_CADDY), true)) {
+			$this->exec('ufw allow 443/udp comment "HTTP/3 QUIC" >/dev/null 2>&1 || true');
 		}
 
 		// Auto-register SnappyMail & Beszel inside RivoCP Panel with encrypted SSO secrets
