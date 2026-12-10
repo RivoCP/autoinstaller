@@ -38,6 +38,7 @@ curl -fsSL https://raw.githubusercontent.com/RivoCP/autoinstaller/main/rivocp-ai
 - `--beszel` — Optional Beszel Monitoring Hub (port `8090`) alongside native `rivocpd` Auto-Heal
 - `--use-hybrid` — NGINX HTTP/2+3 QUIC frontend reverse proxy → Apache2 backend (`127.0.0.1:8088`)
 - `--use-nginx` — Native NGINX + PHP-FPM
+- `--nginx-repo=mainline|stable|distro` — NGINX package source (default: `mainline` from official `nginx.org` repo with HTTP/3 QUIC, GPG keyring & APT pinning; automatic fallback to distro package if codename is not yet published)
 - `--use-php=8.3,8.4` — Multi-PHP-FPM versions (default: `8.3,8.4`; available: `7.4`–`8.5` or `system`)
 - `--no-panel` — Skip installing the Laravel / Filament 5 Panel v2 (`/usr/local/rivocp/panel`)
 

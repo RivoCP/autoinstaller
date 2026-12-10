@@ -559,6 +559,63 @@ Alias /phpmyadmin /usr/share/phpmyadmin
 		}
 	}
 
+	protected function addOfficialNginxRepo() {
+		$channel = RivoCP::getNginxRepo();
+		if($channel === 'distro') {
+			return;
+		}
+
+		$os = RivoCPBaseOS::getOSVersion();
+		$osId = strtolower((string) ($os['ID'] ?? 'debian'));
+		if(!in_array($osId, array('debian', 'ubuntu'), true)) {
+			return;
+		}
+
+		$codename = trim((string) $this->exec('lsb_release -cs 2>/dev/null || (. /etc/os-release && echo "$VERSION_CODENAME")'));
+		if($codename === '' || !preg_match('/^[a-z0-9_-]+$/', $codename)) {
+			return;
+		}
+
+		$basePath = ($channel === 'mainline') ? "https://nginx.org/packages/mainline/{$osId}" : "https://nginx.org/packages/{$osId}";
+		$check = $this->exec('curl -fsI ' . escapeshellarg("{$basePath}/dists/{$codename}/Release") . ' >/dev/null 2>&1');
+		if($check === false) {
+			RivoCPLog::warn("Official nginx.org ({$channel}) repo not yet published for {$osId}/{$codename} — falling back to distro nginx.", true);
+			return;
+		}
+
+		RivoCPLog::info("Enabling official nginx.org ({$channel}) repository for {$osId}/{$codename}.", true);
+		$this->exec('curl -fsSL https://nginx.org/keys/nginx_signing.key | gpg --dearmor --yes -o /usr/share/keyrings/nginx-archive-keyring.gpg');
+		$this->exec('chmod 644 /usr/share/keyrings/nginx-archive-keyring.gpg');
+
+		$listLine = "deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg] {$basePath} {$codename} nginx\n";
+		file_put_contents('/etc/apt/sources.list.d/nginx.list', $listLine);
+
+		$pin = "Package: *\nPin: origin nginx.org\nPin: release o=nginx\nPin-Priority: 900\n";
+		file_put_contents('/etc/apt/preferences.d/99nginx', $pin);
+	}
+
+	protected function ensureNginxSitesLayout() {
+		$this->exec('mkdir -p /etc/nginx/sites-available /etc/nginx/sites-enabled /etc/nginx/snippets');
+		$nginxConf = '/etc/nginx/nginx.conf';
+		if(is_file($nginxConf)) {
+			$content = (string) file_get_contents($nginxConf);
+			// Official nginx.org package defaults to "user nginx;" — align with Debian/Ubuntu www-data for PHP-FPM socket access
+			if(preg_match('/^\s*user\s+nginx\s*;/m', $content)) {
+				$content = preg_replace('/^\s*user\s+nginx\s*;/m', 'user www-data;', $content);
+			}
+			// Ensure sites-enabled vhosts are included alongside conf.d
+			if(strpos($content, '/etc/nginx/sites-enabled') === false) {
+				$content = preg_replace(
+					'/(include\s+\/etc\/nginx\/conf\.d\/\*\.conf\s*;)/',
+					"$1\n    include /etc/nginx/sites-enabled/*;",
+					$content,
+					1
+				);
+			}
+			file_put_contents($nginxConf, $content);
+		}
+	}
+
 	protected function addGoAccessRepo() {
 		RivoCPLog::info('Activating GoAccess repository.', true);
 		$cmd = 'mkdir -p /etc/apt/keyrings ; wget -q -O - https://deb.goaccess.io/gnugpg.key | gpg --dearmor | tee /etc/apt/keyrings/goaccess.gpg > /dev/null ; echo "deb [signed-by=/etc/apt/keyrings/goaccess.gpg] https://deb.goaccess.io/ $(lsb_release -cs) main" | tee /etc/apt/sources.list.d/goaccess.list >/dev/null 2>&1';
@@ -1503,6 +1560,9 @@ mailman-unsubscribe:  "|/var/lib/mailman/mail/mailman unsubscribe mailman"';
 
 		if(RivoCP::shallInstall('web')) {
 			$this->addGoAccessRepo();
+			if(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_NGINX || RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_HYBRID) {
+				$this->addOfficialNginxRepo();
+			}
 		}
 
 		$this->updatePackageList();
@@ -1807,6 +1867,10 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 
 			$packages = $this->getWebserverPackages();
 			$this->installPackages($packages);
+
+			if(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_NGINX || RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_HYBRID) {
+				$this->ensureNginxSitesLayout();
+			}
 
 			if(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_NGINX) {
 				$this->stopService('apache2');

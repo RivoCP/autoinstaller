@@ -54,6 +54,40 @@ class RivoCPElOS extends RivoCPBaseOS
 		$this->exec("dnf -y install https://rpms.remirepo.net/enterprise/remi-release-{$major}.rpm");
 		$this->exec('dnf -y module reset php 2>/dev/null || true');
 		$this->exec('dnf -y module enable php:remi-8.5 2>/dev/null || true');
+
+		if(RivoCP::shallInstall('web') && (RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_NGINX || RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_HYBRID)) {
+			$this->addOfficialNginxRepo();
+		}
+	}
+
+	protected function addOfficialNginxRepo(): void
+	{
+		$channel = RivoCP::getNginxRepo();
+		if($channel === 'distro') {
+			return;
+		}
+		RivoCPLog::info("Enabling official nginx.org ({$channel}) DNF repository.", true);
+		$repo = <<<'REPO'
+[nginx-stable]
+name=nginx stable repo
+baseurl=https://nginx.org/packages/centos/$releasever/$basearch/
+gpgcheck=1
+enabled=1
+gpgkey=https://nginx.org/keys/nginx_signing.key
+module_hotfixes=true
+
+[nginx-mainline]
+name=nginx mainline repo
+baseurl=https://nginx.org/packages/mainline/centos/$releasever/$basearch/
+gpgcheck=1
+enabled=0
+gpgkey=https://nginx.org/keys/nginx_signing.key
+module_hotfixes=true
+REPO;
+		file_put_contents('/etc/yum.repos.d/nginx.repo', $repo . "\n");
+		if($channel === 'mainline') {
+			$this->exec('dnf config-manager --enable nginx-mainline 2>/dev/null || true');
+		}
 	}
 
 	protected function installPackages($packages)

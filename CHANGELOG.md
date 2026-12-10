@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- **Official `nginx.org` Packages Support (`--nginx-repo=mainline|stable|distro`, `class.RivoCP.inc.php`, `class.RivoCPDebianOS.inc.php`, `class.RivoCPElOS.inc.php`):** Automatically configures the official `nginx.org` Mainline or Stable APT repository (with GPG keyring, `99nginx` Pin-Priority 900, codename availability check with clean distro fallback, and `sites-enabled`/`www-data` layout alignment) as well as official `/etc/yum.repos.d/nginx.repo` on Enterprise Linux 9 & 10.
+
 ## [0.0.1] - 2026-12-08
 
 > **First Public Beta (`0.x.x` development series)** — Bare-metal & VM Multi-Server AutoInstaller for Debian 11–13, Ubuntu 22.04–26.04 LTS, and Enterprise Linux 9–10.

@@ -232,6 +232,13 @@ class RivoCP {
 		return 'crowdsec';
 	}
 
+	public static function getNginxRepo() {
+		if(isset($_GET['nginx-repo']) && in_array($_GET['nginx-repo'], array('mainline', 'stable', 'distro'), true)) {
+			return $_GET['nginx-repo'];
+		}
+		return 'mainline';
+	}
+
 	public static function wantsRoundcube() {
 		if(isset($_GET['roundcube']) && $_GET['roundcube']) {
 			return true;
@@ -378,6 +385,7 @@ Possible arguments are:
 					->This is needed if you want to use expert mode, e.g. to install a slave server that shall be integrated into an existing multiserver setup.
 	--use-nginx		->Use NGINX webserver instead of Apache2.
 	--use-hybrid	->Use Hybrid mode (NGINX HTTP/2+3 QUIC frontend reverse proxy -> Apache2 backend).
+	--nginx-repo	->Select NGINX package source: --nginx-repo=<mainline|stable|distro> (default: mainline from official nginx.org repo).
 	--ids			->Select intrusion prevention system: --ids=<crowdsec|fail2ban|none> (default: crowdsec).
 	--webmail		->Select webmail client: --webmail=<snappymail|roundcube|none> (default: snappymail).
 	--beszel		->Install Beszel lightweight Go monitoring Hub (port 8090) & Agent (modern Monit alternative).
@@ -432,7 +440,7 @@ Possible arguments are:
 
 		$valid_args = array(
 			'help', 'debug', 'interactive',
-			'use-nginx', 'use-hybrid', 'ids', 'webmail', 'use-amavis', 'use-php', 'use-unbound', 'use-ftp-ports', 'use-certbot',
+			'use-nginx', 'use-hybrid', 'nginx-repo', 'ids', 'webmail', 'use-amavis', 'use-php', 'use-unbound', 'use-ftp-ports', 'use-certbot',
 			'unattended-upgrades', 'roundcube', 'monit', 'monit-alert-email', 'beszel',
 			'ssh-port', 'ssh-permit-root', 'ssh-password-authentication', 'ssh-harden',
 			'channel', 'lang',
@@ -458,6 +466,9 @@ Possible arguments are:
 			self::printHelp();
 			exit;
 		} elseif(isset($_GET['webmail']) && !in_array($_GET['webmail'], array('snappymail', 'roundcube', 'none'), true)) {
+			self::printHelp();
+			exit;
+		} elseif(isset($_GET['nginx-repo']) && !in_array($_GET['nginx-repo'], array('mainline', 'stable', 'distro'), true)) {
 			self::printHelp();
 			exit;
 		} elseif(isset($_GET['lang']) && !in_array($_GET['lang'], array('de', 'en'), true)) {
@@ -498,7 +509,10 @@ Possible arguments are:
 		print PXBashColor::getString("<lightcyan><bold>┌─ System & Installation Overview</bold></lightcyan>\n");
 		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>OS / Arch </white> : <lightgreen>" . ($osInfo ? $osInfo['NAME'] : 'Unknown') . " (" . $osArch . ")</lightgreen>\n");
 		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Hostname  </white> : <white><bold>" . $hostDisplay . "</bold></white>  <darkgrey>(Channel: " . self::getRivoCPChannel() . ")</darkgrey>\n");
-		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Webserver </white> : " . $webLabel . "\n");
+		$nginxRepoSuffix = (self::$WEBSERVER === RIVOCP_WEBSERVER_NGINX || self::$WEBSERVER === RIVOCP_WEBSERVER_HYBRID)
+			? ' <darkgrey>(repo: ' . self::getNginxRepo() . ')</darkgrey>'
+			: '';
+		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Webserver </white> : " . $webLabel . $nginxRepoSuffix . "\n");
 		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Panel v2  </white> : " . (self::wantsPanelV2() ? '<lightgreen>Laravel + Filament 5 (/usr/local/rivocp/panel)</lightgreen>' : '<darkgrey>Disabled</darkgrey>') . "\n");
 		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>Daemon    </white> : <lightmagenta><bold>Go Agent (rivocpd — Zero-Dependency, Realtime)</bold></lightmagenta>\n");
 		print PXBashColor::getString("  <lightcyan>→</lightcyan> <white>PHP-FPM   </white> : <lightyellow>" . $phpList . "</lightyellow>\n");
