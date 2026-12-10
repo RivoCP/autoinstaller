@@ -2854,6 +2854,9 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			if(in_array(RivoCP::$WEBSERVER, array(RIVOCP_WEBSERVER_APACHE, RIVOCP_WEBSERVER_HYBRID), true)) {
 				$collections[] = 'crowdsecurity/apache2';
 			}
+			if(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_CADDY) {
+				$collections[] = 'crowdsecurity/caddy';
+			}
 		}
 		if(RivoCP::shallInstall('mail')) {
 			$collections[] = 'crowdsecurity/postfix';
@@ -3015,7 +3018,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 				. "\t\tfile_server\n"
 				. "\t}\n\n"
 				. "\thandle_path /webmail* {\n"
-				. "\t\troot * /usr/share/snappymail\n"
+				. "\t\troot * /var/lib/snappymail\n"
 				. "\t\tphp_fastcgi unix/" . $caddy_fpm . "\n"
 				. "\t\tfile_server\n"
 				. "\t}\n\n"
