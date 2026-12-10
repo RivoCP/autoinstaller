@@ -34,9 +34,11 @@ class RivoCPElOS extends RivoCPBaseOS
 				'redis',
 			);
 		} elseif($section === 'web') {
-			return RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_APACHE
-				? array('httpd', 'mod_ssl')
-				: array('nginx');
+			return match(RivoCP::$WEBSERVER) {
+				RIVOCP_WEBSERVER_APACHE => array('httpd', 'mod_ssl'),
+				RIVOCP_WEBSERVER_CADDY => array('caddy'),
+				default => array('nginx'),
+			};
 		} elseif($section === 'mail') {
 			return array('rspamd', 'clamav', 'clamd', 'bind-utils');
 		} elseif($section === 'base') {
@@ -57,7 +59,15 @@ class RivoCPElOS extends RivoCPBaseOS
 
 		if(RivoCP::shallInstall('web') && (RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_NGINX || RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_HYBRID)) {
 			$this->addOfficialNginxRepo();
+		} elseif(RivoCP::shallInstall('web') && RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_CADDY) {
+			$this->addOfficialCaddyRepo();
 		}
+	}
+
+	protected function addOfficialCaddyRepo(): void
+	{
+		RivoCPLog::info('Enabling official Caddy COPR DNF repository (@caddy/caddy).', true);
+		$this->exec('dnf -y copr enable @caddy/caddy 2>/dev/null || true');
 	}
 
 	protected function addOfficialNginxRepo(): void
@@ -118,7 +128,17 @@ REPO;
 			$this->installPackages($this->getPackagesToInstall('mail'));
 		}
 		$this->exec('mkdir -p /var/cache/trivy /etc/rivocpd /usr/local/rivocp');
-		$this->exec('systemctl enable --now mariadb php-fpm nginx 2>/dev/null || true');
+		if(RivoCP::shallInstall('web') && RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_CADDY) {
+			$this->exec('mkdir -p /etc/caddy/sites-available /etc/caddy/sites-enabled');
+			$caddyfile = "/etc/caddy/Caddyfile";
+			if(!is_file($caddyfile) || strpos((string) file_get_contents($caddyfile), 'sites-enabled') === false) {
+				file_put_contents($caddyfile, "# Managed by RivoCP AutoInstaller\n{\n\tauto_https on\n}\n\nimport /etc/caddy/sites-enabled/*.caddy\n");
+			}
+			$this->exec('systemctl enable --now mariadb php-fpm caddy 2>/dev/null || true');
+		} else {
+			$webSvc = RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_APACHE ? 'httpd' : 'nginx';
+			$this->exec("systemctl enable --now mariadb php-fpm {$webSvc} 2>/dev/null || true");
+		}
 		RivoCPLog::info('Enterprise Linux base stack configured via DNF.', true);
 	}
 }

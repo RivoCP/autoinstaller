@@ -125,6 +125,10 @@ class RivoCPDebianOS extends RivoCPBaseOS {
 				'nginx-full',
 				'fcgiwrap'
 			);
+		} elseif(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_CADDY) {
+			$packages = array(
+				'caddy'
+			);
 		} elseif(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_HYBRID) {
 			$packages = array(
 				'nginx-full',
@@ -613,6 +617,33 @@ Alias /phpmyadmin /usr/share/phpmyadmin
 				);
 			}
 			file_put_contents($nginxConf, $content);
+		}
+	}
+
+	/**
+	 * Configure the official Caddy APT repository (Cloudsmith stable) with GPG keyring.
+	 */
+	protected function addOfficialCaddyRepo() {
+		RivoCPLog::info('Activating official Caddy stable APT repository.', true);
+		$cmd = 'curl -1sLf "https://dl.cloudsmith.io/public/caddy/stable/gpg.key" | gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg 2>/dev/null'
+			. ' && curl -1sLf "https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt" | tee /etc/apt/sources.list.d/caddy-stable.list >/dev/null'
+			. ' && chmod o+r /usr/share/keyrings/caddy-stable-archive-keyring.gpg /etc/apt/sources.list.d/caddy-stable.list';
+		$result = $this->exec($cmd);
+		if($result === false) {
+			RivoCPLog::warn('Official Caddy APT repository could not be added; falling back to distribution caddy package.', true);
+		}
+	}
+
+	/**
+	 * Ensure RivoCP Caddy sites layout (/etc/caddy/sites-available, /etc/caddy/sites-enabled)
+	 * and root Caddyfile import directive exist.
+	 */
+	protected function ensureCaddySitesLayout() {
+		$this->exec('mkdir -p /etc/caddy/sites-available /etc/caddy/sites-enabled');
+		$caddyfile = '/etc/caddy/Caddyfile';
+		if(!is_file($caddyfile) || strpos((string) file_get_contents($caddyfile), 'sites-enabled') === false) {
+			$content = "# Managed by RivoCP AutoInstaller\n{\n\tauto_https on\n}\n\nimport /etc/caddy/sites-enabled/*.caddy\n";
+			file_put_contents($caddyfile, $content);
 		}
 	}
 
@@ -1562,6 +1593,8 @@ mailman-unsubscribe:  "|/var/lib/mailman/mail/mailman unsubscribe mailman"';
 			$this->addGoAccessRepo();
 			if(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_NGINX || RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_HYBRID) {
 				$this->addOfficialNginxRepo();
+			} elseif(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_CADDY) {
+				$this->addOfficialCaddyRepo();
 			}
 		}
 
@@ -1864,12 +1897,15 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		if(RivoCP::shallInstall('web')) {
 			$this->stopService('apache2');
 			$this->stopService('nginx');
+			$this->stopService('caddy');
 
 			$packages = $this->getWebserverPackages();
 			$this->installPackages($packages);
 
 			if(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_NGINX || RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_HYBRID) {
 				$this->ensureNginxSitesLayout();
+			} elseif(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_CADDY) {
+				$this->ensureCaddySitesLayout();
 			}
 
 			if(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_NGINX) {
@@ -1877,6 +1913,12 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 				$cmd = 'systemctl disable apache2 >/dev/null 2>&1';
 				$this->exec($cmd); // ignore if this fails
 				$this->startService('nginx');
+			} elseif(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_CADDY) {
+				$this->stopService('apache2');
+				$this->stopService('nginx');
+				$this->exec('systemctl disable apache2 nginx >/dev/null 2>&1 || true');
+				$this->exec('usermod -aG www-data caddy >/dev/null 2>&1 || true');
+				$this->exec('systemctl enable --now caddy >/dev/null 2>&1 || true');
 			}
 		}
 
@@ -2191,6 +2233,8 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		if(RivoCP::shallInstall('web')) {
 			if(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_APACHE) {
 				$this->restartService('apache2');
+			} elseif(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_CADDY) {
+				$this->restartService('caddy');
 			} elseif(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_HYBRID) {
 				// Bind Apache2 strictly to 127.0.0.1:8088 so NGINX owns public :80/:443 without port conflict
 				file_put_contents('/etc/apache2/ports.conf', "# Managed by RivoCP Hybrid Mode\nListen 127.0.0.1:8088\n");
@@ -2218,7 +2262,11 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 				. 'mysql_root_password=' . $mysql_root_pw . "\n"
 				. "mysql_database=dbrivocp\n"
 				. "mysql_charset=utf8mb4\n"
-				. 'http_server=' . (RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_APACHE ? 'apache' : 'nginx') . "\n"
+				. 'http_server=' . match(RivoCP::$WEBSERVER) {
+					RIVOCP_WEBSERVER_APACHE => 'apache',
+					RIVOCP_WEBSERVER_CADDY => 'caddy',
+					default => 'nginx',
+				} . "\n"
 				. "rivocp_port=8080\n"
 				. "rivocp_use_ssl=y\n"
 				. 'rivocp_admin_password=' . $rivocp_admin_pw . "\n"
@@ -2248,6 +2296,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 				. 'configure_dns=' . (RivoCP::shallInstall('dns') ? 'y' : 'n') . "\n"
 				. 'configure_apache=' . (RivoCP::shallInstall('web') && in_array(RivoCP::$WEBSERVER, array(RIVOCP_WEBSERVER_APACHE, RIVOCP_WEBSERVER_HYBRID), true) ? 'y' : 'n') . "\n"
 				. 'configure_nginx=' . (RivoCP::shallInstall('web') && in_array(RivoCP::$WEBSERVER, array(RIVOCP_WEBSERVER_NGINX, RIVOCP_WEBSERVER_HYBRID), true) ? 'y' : 'n') . "\n"
+				. 'configure_caddy=' . (RivoCP::shallInstall('web') && RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_CADDY ? 'y' : 'n') . "\n"
 				. 'configure_firewall=' . (RivoCP::shallInstall('firewall') ? 'y' : 'n') . "\n"
 				. 'configure_webserver=' . (RivoCP::shallInstall('web') ? 'y' : 'n') . "\n"
 				. 'install_rivocp_web_interface=' . (RivoCP::shallInstall('web') ? 'y' : 'n') . "\n\n"
@@ -2476,6 +2525,8 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 				$check_services[] = 'apache2';
 			} elseif(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_NGINX) {
 				$check_services[] = 'nginx';
+			} elseif(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_CADDY) {
+				$check_services[] = 'caddy';
 			} elseif(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_HYBRID) {
 				$check_services[] = 'nginx';
 				$check_services[] = 'apache2';

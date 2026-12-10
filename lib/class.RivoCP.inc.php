@@ -9,6 +9,7 @@ define('RIVOCP_WEBSERVER_NONE', 0);
 define('RIVOCP_WEBSERVER_APACHE', 1);
 define('RIVOCP_WEBSERVER_NGINX', 2);
 define('RIVOCP_WEBSERVER_HYBRID', 3);
+define('RIVOCP_WEBSERVER_CADDY', 4);
 
 /**
  * Main controller class
@@ -64,6 +65,8 @@ class RivoCP {
 
 		if(!self::shallInstall('web')) {
 			self::$WEBSERVER = RIVOCP_WEBSERVER_NONE;
+		} elseif(isset($_GET['use-caddy']) && $_GET['use-caddy']) {
+			self::$WEBSERVER = RIVOCP_WEBSERVER_CADDY;
 		} elseif(isset($_GET['use-hybrid']) && $_GET['use-hybrid']) {
 			self::$WEBSERVER = RIVOCP_WEBSERVER_HYBRID;
 		} elseif(isset($_GET['use-nginx']) && $_GET['use-nginx']) {
@@ -384,6 +387,7 @@ Possible arguments are:
 	--interactive	->Don\'t install RivoCP in non-interactive mode.
 					->This is needed if you want to use expert mode, e.g. to install a slave server that shall be integrated into an existing multiserver setup.
 	--use-nginx		->Use NGINX webserver instead of Apache2.
+	--use-caddy		->Use Caddy webserver (automatic HTTPS & native HTTP/3 QUIC) instead of Apache2.
 	--use-hybrid	->Use Hybrid mode (NGINX HTTP/2+3 QUIC frontend reverse proxy -> Apache2 backend).
 	--nginx-repo	->Select NGINX package source: --nginx-repo=<mainline|stable|distro> (default: mainline from official nginx.org repo).
 	--ids			->Select intrusion prevention system: --ids=<crowdsec|fail2ban|none> (default: crowdsec).
@@ -440,7 +444,7 @@ Possible arguments are:
 
 		$valid_args = array(
 			'help', 'debug', 'interactive',
-			'use-nginx', 'use-hybrid', 'nginx-repo', 'ids', 'webmail', 'use-amavis', 'use-php', 'use-unbound', 'use-ftp-ports', 'use-certbot',
+			'use-nginx', 'use-caddy', 'use-hybrid', 'nginx-repo', 'ids', 'webmail', 'use-amavis', 'use-php', 'use-unbound', 'use-ftp-ports', 'use-certbot',
 			'unattended-upgrades', 'roundcube', 'monit', 'monit-alert-email', 'beszel',
 			'ssh-port', 'ssh-permit-root', 'ssh-password-authentication', 'ssh-harden',
 			'channel', 'lang',
@@ -492,6 +496,7 @@ Possible arguments are:
 		}
 		$hostDisplay = gethostname() ?: 'localhost';
 		$webLabel = match(self::$WEBSERVER) {
+			RIVOCP_WEBSERVER_CADDY => '<lightgreen>Caddy (Auto-HTTPS & HTTP/3 QUIC)</lightgreen>',
 			RIVOCP_WEBSERVER_HYBRID => '<lightgreen>Hybrid (NGINX HTTP/3 -> Apache2)</lightgreen>',
 			RIVOCP_WEBSERVER_NGINX => '<lightgreen>NGINX</lightgreen>',
 			RIVOCP_WEBSERVER_APACHE => '<lightgreen>Apache2</lightgreen>',

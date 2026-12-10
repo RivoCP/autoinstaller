@@ -45,7 +45,7 @@ curl -fsSL https://raw.githubusercontent.com/RivoCP/autoinstaller/main/rivocp-ai
 ### Multi-Server Roles (`--role=...`)
 - `--role=all` — Single-server full stack (Panel v2 + Go `rivocpd` + Web + Mail + DNS + DB + FTP)
 - `--role=master` — Control Panel v2 + Master DB + Go `rivocpd`
-- `--role=web` — Apache2 / NGINX / Hybrid + multi-PHP-FPM + Go `rivocpd`
+- `--role=web` — Apache2 / NGINX / Caddy / Hybrid + multi-PHP-FPM + Go `rivocpd` (`--use-caddy`, `--use-nginx`, `--use-hybrid`, `--nginx-repo=mainline|stable|distro`)
 - `--role=mail` — Postfix + Dovecot + Rspamd + Go `rivocpd`
 - `--role=dns` — BIND9 / PowerDNS + Go `rivocpd`
 - `--role=db` — MariaDB / PostgreSQL + Go `rivocpd`
