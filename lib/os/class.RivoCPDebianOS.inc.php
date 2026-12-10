@@ -2036,7 +2036,9 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			$this->restartService('apache2');
 		}
 
-		if (RivoCP::wantsCertbot()) {
+		if (RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_CADDY) {
+			RivoCPLog::info('Skipping acme.sh/Certbot installation (Caddy manages Auto-HTTPS natively).', true);
+		} elseif (RivoCP::wantsCertbot()) {
 			RivoCPLog::info('Installing Certbot (Let\'s Encrypt).', true);
 			$this->installPackages('certbot');
 		} else {
@@ -3071,8 +3073,8 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		}
 		@chmod($cfg_dir, 0751);
 
-		// Ensure acme.sh is in PATH for rivocpd's native Let's Encrypt renewal cron and ACME webroot is traversable by NGINX
-		if(is_file('/root/.acme.sh/acme.sh') && !file_exists('/usr/local/bin/acme.sh')) {
+		// Ensure acme.sh is in PATH for rivocpd's native Let's Encrypt renewal cron (skipped when Caddy Auto-HTTPS is used)
+		if(RivoCP::$WEBSERVER !== RIVOCP_WEBSERVER_CADDY && is_file('/root/.acme.sh/acme.sh') && !file_exists('/usr/local/bin/acme.sh')) {
 			@symlink('/root/.acme.sh/acme.sh', '/usr/local/bin/acme.sh');
 		}
 		if(is_dir('/usr/local/rivocp/interface')) {
