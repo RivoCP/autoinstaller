@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.0.3] - 2026-12-11
+
 ### Changed
 - **Licensing (`LICENSE`, `THIRD_PARTY_NOTICES.md`, `README.md`):** Switched RivoCP AutoInstaller to **GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`)** while preserving the original ISPConfig AutoInstaller BSD-3-Clause copyright notice in `THIRD_PARTY_NOTICES.md`.
 
