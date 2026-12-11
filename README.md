@@ -10,7 +10,7 @@
   [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/RivoCP/autoinstaller/badge)](https://scorecard.dev/viewer/?uri=github.com/RivoCP/autoinstaller)
   [![GitHub Release](https://img.shields.io/github/v/release/RivoCP/autoinstaller?include_prereleases&label=Version&color=brightgreen&logo=github)](https://github.com/RivoCP/autoinstaller/releases/latest)
   [![PHP](https://img.shields.io/badge/PHP-8.2%20%7C%208.3%20%7C%208.4%20%7C%208.5-777bb4?logo=php&logoColor=white)](https://github.com/RivoCP/rivocp)
-  [![License](https://img.shields.io/badge/License-BSD--3--Clause-blue.svg)](LICENSE)
+  [![License](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
   [![Support](https://img.shields.io/badge/Support-donate.goover.dev-ff69b4?logo=ko-fi&logoColor=white)](https://donate.goover.dev)
 </div>
 

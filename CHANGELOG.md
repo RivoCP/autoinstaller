@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- **Licensing (`LICENSE`, `THIRD_PARTY_NOTICES.md`, `README.md`):** Switched RivoCP AutoInstaller to **GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`)** while preserving the original ISPConfig AutoInstaller BSD-3-Clause copyright notice in `THIRD_PARTY_NOTICES.md`.
+
 ### Added
 - **Panel v2 Caddy VHost, CrowdSec Collection, HTTP/3 QUIC Firewall Port & TUI Wizard Options (`class.RivoCPDebianOS.inc.php`, `rivocp-ai.sh`):** Added automatic `/etc/caddy/sites-enabled/000-rivocp-panel.caddy` (Port `:8080`, `/webmail` via `/var/lib/snappymail`, `/phpmyadmin`), `crowdsecurity/caddy` collection when CrowdSec is enabled, automatic `ufw allow 443/udp` for HTTP/3 QUIC on NGINX/Hybrid/Caddy nodes, and interactive TUI wizard selection for Caddy (`--use-caddy`) and NGINX package source (`--nginx-repo=mainline|stable|distro`).
 - **Caddy Webserver Support (`--use-caddy`, `RIVOCP_WEBSERVER_CADDY`, `class.RivoCP.inc.php`, `class.RivoCPDebianOS.inc.php`, `class.RivoCPElOS.inc.php`):** Added `--use-caddy` CLI option configuring the official Caddy stable APT repository (Cloudsmith GPG keyring + fallback) on Debian/Ubuntu and official `@caddy/caddy` COPR repository on Enterprise Linux 9 & 10, creating `/etc/caddy/sites-{available,enabled}` & `/etc/caddy/Caddyfile` (`auto_https on` + `import /etc/caddy/sites-enabled/*.caddy`), adding `caddy` to `www-data`, skipping external `acme.sh`/Certbot installation so Caddy manages Auto-HTTPS natively, and passing `http_server=caddy` / `configure_caddy=y`.
