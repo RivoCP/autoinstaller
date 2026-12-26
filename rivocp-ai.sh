@@ -238,8 +238,9 @@ run_tui_wizard() {
 		local PHP_SEL
 		PHP_SEL=$("$TUI_BIN" --backtitle "RivoCP AutoInstaller — Interactive Setup" \
 			--title "4/5 PHP-FPM Versions (Space = Toggle)" \
-			--checklist "Which PHP versions should be installed?" 15 68 6 \
-			"8.5" "PHP 8.5 (Latest release)" OFF \
+			--checklist "Which PHP versions should be installed?" 16 68 6 \
+			"8.6" "PHP 8.6 (Latest release)" OFF \
+			"8.5" "PHP 8.5 (Stable)" OFF \
 			"8.4" "PHP 8.4 (Recommended / LTS default)" ON \
 			"8.3" "PHP 8.3 (Recommended / Stable)" ON \
 			"8.2" "PHP 8.2 (Compatibility)" OFF \
