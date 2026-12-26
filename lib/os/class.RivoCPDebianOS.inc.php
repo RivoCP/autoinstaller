@@ -113,6 +113,7 @@ class RivoCPDebianOS extends RivoCPBaseOS {
 	}
 
 	protected function getWebserverPackages() {
+		$nginxPkg = is_file('/etc/apt/sources.list.d/nginx.list') ? 'nginx' : 'nginx-full';
 		if(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_APACHE) {
 			$packages = array(
 				'apache2',
@@ -122,7 +123,7 @@ class RivoCPDebianOS extends RivoCPBaseOS {
 			);
 		} elseif(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_NGINX) {
 			$packages = array(
-				'nginx-full',
+				$nginxPkg,
 				'fcgiwrap'
 			);
 		} elseif(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_CADDY) {
@@ -131,7 +132,7 @@ class RivoCPDebianOS extends RivoCPBaseOS {
 			);
 		} elseif(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_HYBRID) {
 			$packages = array(
-				'nginx-full',
+				$nginxPkg,
 				'fcgiwrap',
 				'apache2',
 				'apache2-utils',
