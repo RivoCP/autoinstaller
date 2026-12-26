@@ -185,7 +185,7 @@ run_tui_wizard() {
 		TUI_BIN="whiptail"
 	else
 		warn "Neither dialog nor whiptail available; continuing with default all-in-one setup."
-		FORWARD_ARGS+=(--use-hybrid --ids=crowdsec --use-php=8.3,8.4 --lang=en)
+		FORWARD_ARGS+=(--use-hybrid --ids=crowdsec "--use-php=8.3,8.4" --lang=en)
 		return 0
 	fi
 
@@ -297,7 +297,8 @@ run_tui_wizard() {
 	fi
 	FORWARD_ARGS+=("--ids=${IDS_MODE}" "--webmail=${WEBMAIL_MODE}" "--lang=en")
 
-	local EXTRAS_NORM=" $(echo "$EXTRAS" | tr -d '"' | tr '\n' ' ') "
+	local EXTRAS_NORM
+	EXTRAS_NORM=" $(echo "$EXTRAS" | tr -d '"' | tr '\n' ' ') "
 	case "$EXTRAS_NORM" in *" panel "*)     ;; *) FORWARD_ARGS+=(--no-panel) ;; esac
 	case "$EXTRAS_NORM" in *" firewall "*)  ;; *) FORWARD_ARGS+=(--no-firewall) ;; esac
 	case "$EXTRAS_NORM" in *" pma "*)       ;; *) FORWARD_ARGS+=(--no-pma) ;; esac
