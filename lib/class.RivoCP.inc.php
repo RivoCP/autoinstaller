@@ -506,7 +506,7 @@ Possible arguments are:
 		$phpList = is_array(self::wantsPHP()) ? implode(', ', self::wantsPHP()) : (string) self::wantsPHP();
 		$sslClient = self::$WEBSERVER === RIVOCP_WEBSERVER_CADDY
 			? 'Caddy Auto-HTTPS (native — acme.sh/Certbot disabled)'
-			: (self::wantsCertbot() ? 'Certbot' : 'acme.sh (EC-256)');
+			: (self::wantsCertbot() ? 'Certbot' : 'acme.sh (EC-384)');
 		$mailStack = self::shallInstall('mail')
 			? '<lightgreen>Postfix + Dovecot + ' . (self::wantsAmavis() ? 'Amavis' : 'Rspamd') . '</lightgreen>'
 			: '<darkgrey>Disabled</darkgrey>';
