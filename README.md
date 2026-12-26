@@ -28,7 +28,7 @@ curl -fsSL https://raw.githubusercontent.com/RivoCP/autoinstaller/main/rivocp-ai
 
 # Unattended one-liner (Debian 11–13 / Ubuntu 22.04–26.04 LTS)
 curl -fsSL https://raw.githubusercontent.com/RivoCP/autoinstaller/main/rivocp-ai.sh | bash -s -- \
-  --role=all --use-hybrid --ids=crowdsec --use-php=8.3,8.4 --lang=de --i-know-what-i-am-doing
+  --role=all --use-hybrid --ids=crowdsec --use-php=8.3,8.4 --lang=en --i-know-what-i-am-doing
 ```
 
 ### Modern Options

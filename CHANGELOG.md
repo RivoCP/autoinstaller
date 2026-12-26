@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- **English Default Language & TUI Wizard (`rivocp-ai.sh`, `README.md`):** Translated the interactive TUI setup wizard to English and switched the default `--lang` flag from `de` to `en`.
+
 ### Fixed
 - **Official `nginx.org` Package Name (`class.RivoCPDebianOS.inc.php`):** Install `nginx` instead of `nginx-full` when the official `nginx.org` repository (`/etc/apt/sources.list.d/nginx.list`) is enabled, preventing APT dependency conflicts with distro `nginx-full` / `nginx-common` on Ubuntu 24.04/26.04 and Debian 12/13.
 

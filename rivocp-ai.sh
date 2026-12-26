@@ -185,66 +185,66 @@ run_tui_wizard() {
 		TUI_BIN="whiptail"
 	else
 		warn "Neither dialog nor whiptail available; continuing with default all-in-one setup."
-		FORWARD_ARGS+=(--use-hybrid --ids=crowdsec --use-php=8.3,8.4 --lang=de)
+		FORWARD_ARGS+=(--use-hybrid --ids=crowdsec --use-php=8.3,8.4 --lang=en)
 		return 0
 	fi
 
 	local ROLE
 	ROLE=$("$TUI_BIN" --backtitle "RivoCP AutoInstaller — Interactive Setup" \
-		--title "1/5 Server-Rolle wählen" \
-		--menu "Welche Rolle soll dieser Server im RivoCP-Cluster übernehmen?" 16 74 7 \
+		--title "1/5 Select Server Role" \
+		--menu "Which role should this server take in your RivoCP cluster?" 16 74 7 \
 		"all"    "All-in-One Server (Panel v2 + Web + Mail + DNS + DB + FTP)" \
-		"master" "Control Panel v2 + Master DB (kein Mail/DNS/FTP)" \
+		"master" "Control Panel v2 + Master DB (no Mail/DNS/FTP)" \
 		"web"    "Webserver Node (Web + PHP-FPM + FTP)" \
 		"mail"   "Mailserver Node (Postfix + Dovecot + Rspamd)" \
 		"dns"    "DNS Node (BIND9 + DNSSEC)" \
-		"db"     "Datenbank Node (MariaDB / PostgreSQL)" \
+		"db"     "Database Node (MariaDB / PostgreSQL)" \
 		"ftp"    "FTP / Storage Node (Pure-FTPd FTPS)" \
-		3>&1 1>&2 2>&3 < /dev/tty) || fail "Installation vom Benutzer abgebrochen."
+		3>&1 1>&2 2>&3 < /dev/tty) || fail "Installation cancelled by user."
 
 	local WEB_MODE="none"
 	local NGINX_REPO="mainline"
 	if [ "$ROLE" = "all" ] || [ "$ROLE" = "master" ] || [ "$ROLE" = "web" ]; then
 		WEB_MODE=$("$TUI_BIN" --backtitle "RivoCP AutoInstaller — Interactive Setup" \
-			--title "2/5 Webserver-Architektur" \
-			--menu "Welcher Webserver soll eingerichtet werden?" 14 76 4 \
-			"hybrid" "Hybrid: NGINX HTTP/2+3 QUIC -> Apache2 Backend (Empfohlen)" \
-			"nginx"  "NGINX nativ + PHP-FPM" \
-			"caddy"  "Caddy (Auto-HTTPS & HTTP/3 QUIC, kein acme.sh nötig)" \
-			"apache" "Apache2 nativ + PHP-FPM" \
-			3>&1 1>&2 2>&3 < /dev/tty) || fail "Installation vom Benutzer abgebrochen."
+			--title "2/5 Webserver Architecture" \
+			--menu "Which webserver should be configured?" 14 76 4 \
+			"hybrid" "Hybrid: NGINX HTTP/2+3 QUIC -> Apache2 Backend (Recommended)" \
+			"nginx"  "Native NGINX + PHP-FPM" \
+			"caddy"  "Caddy (Auto-HTTPS & HTTP/3 QUIC, no acme.sh required)" \
+			"apache" "Native Apache2 + PHP-FPM" \
+			3>&1 1>&2 2>&3 < /dev/tty) || fail "Installation cancelled by user."
 		if [ "$WEB_MODE" = "hybrid" ] || [ "$WEB_MODE" = "nginx" ]; then
 			NGINX_REPO=$("$TUI_BIN" --backtitle "RivoCP AutoInstaller — Interactive Setup" \
-				--title "NGINX Paketquelle (nginx.org)" \
-				--menu "Welche NGINX-Paketquelle soll verwendet werden?" 13 76 3 \
-				"mainline" "Offiziell: nginx.org Mainline (HTTP/3 QUIC — Empfohlen)" \
-				"stable"   "Offiziell: nginx.org Stable" \
-				"distro"   "Distribution-Standardpaket (Debian / Ubuntu / EL)" \
-				3>&1 1>&2 2>&3 < /dev/tty) || fail "Installation vom Benutzer abgebrochen."
+				--title "NGINX Package Source (nginx.org)" \
+				--menu "Which NGINX package repository should be used?" 13 76 3 \
+				"mainline" "Official: nginx.org Mainline (HTTP/3 QUIC — Recommended)" \
+				"stable"   "Official: nginx.org Stable" \
+				"distro"   "Distribution default package (Debian / Ubuntu / EL)" \
+				3>&1 1>&2 2>&3 < /dev/tty) || fail "Installation cancelled by user."
 		fi
 	fi
 
 	local IDS_MODE
 	IDS_MODE=$("$TUI_BIN" --backtitle "RivoCP AutoInstaller — Interactive Setup" \
 		--title "3/5 Intrusion Prevention (IDS/IPS)" \
-		--menu "Welches Intrusion-Prevention-System soll installiert werden?" 13 74 3 \
-		"crowdsec" "CrowdSec + nftables Firewall Bouncer (Empfohlen)" \
+		--menu "Which intrusion prevention system should be installed?" 13 74 3 \
+		"crowdsec" "CrowdSec + nftables Firewall Bouncer (Recommended)" \
 		"fail2ban" "Fail2Ban (Legacy)" \
-		"none"     "Kein IDS/IPS installieren" \
-		3>&1 1>&2 2>&3 < /dev/tty) || fail "Installation vom Benutzer abgebrochen."
+		"none"     "Do not install IDS/IPS" \
+		3>&1 1>&2 2>&3 < /dev/tty) || fail "Installation cancelled by user."
 
 	local PHP_VERS="8.3,8.4"
 	if [ "$WEB_MODE" != "none" ]; then
 		local PHP_SEL
 		PHP_SEL=$("$TUI_BIN" --backtitle "RivoCP AutoInstaller — Interactive Setup" \
-			--title "4/5 PHP-FPM Versionen (Leertaste = Auswahl)" \
-			--checklist "Welche PHP-Versionen sollen installiert werden?" 15 68 6 \
-			"8.5" "PHP 8.5 (Aktuellste Version)" OFF \
-			"8.4" "PHP 8.4 (Empfohlen / LTS-Standard)" ON \
-			"8.3" "PHP 8.3 (Empfohlen / Stabil)" ON \
-			"8.2" "PHP 8.2 (Kompatibilität)" OFF \
+			--title "4/5 PHP-FPM Versions (Space = Toggle)" \
+			--checklist "Which PHP versions should be installed?" 15 68 6 \
+			"8.5" "PHP 8.5 (Latest release)" OFF \
+			"8.4" "PHP 8.4 (Recommended / LTS default)" ON \
+			"8.3" "PHP 8.3 (Recommended / Stable)" ON \
+			"8.2" "PHP 8.2 (Compatibility)" OFF \
 			"8.1" "PHP 8.1 (Legacy)" OFF \
-			3>&1 1>&2 2>&3 < /dev/tty) || fail "Installation vom Benutzer abgebrochen."
+			3>&1 1>&2 2>&3 < /dev/tty) || fail "Installation cancelled by user."
 		PHP_VERS="$(echo "$PHP_SEL" | tr -d '"' | tr ' ' ',')"
 		[ -n "$PHP_VERS" ] || PHP_VERS="8.3,8.4"
 	fi
@@ -252,26 +252,26 @@ run_tui_wizard() {
 	local WEBMAIL_MODE="none"
 	if [ "$ROLE" = "all" ] || [ "$ROLE" = "mail" ] || [ "$ROLE" = "web" ]; then
 		WEBMAIL_MODE=$("$TUI_BIN" --backtitle "RivoCP AutoInstaller — Interactive Setup" \
-			--title "Webmail-Client auswählen" \
-			--menu "Welcher Webmail-Client soll unter /webmail installiert werden?" 13 74 3 \
-			"snappymail" "SnappyMail (Schnell, modern, Sieve, Dark-Mode — Empfohlen)" \
-			"roundcube"  "Roundcube (Klassischer Webmail-Client)" \
-			"none"       "Keinen Webmail-Client installieren" \
-			3>&1 1>&2 2>&3 < /dev/tty) || fail "Installation vom Benutzer abgebrochen."
+			--title "Select Webmail Client" \
+			--menu "Which webmail client should be installed at /webmail?" 13 74 3 \
+			"snappymail" "SnappyMail (Fast, modern, Sieve, Dark Mode — Recommended)" \
+			"roundcube"  "Roundcube (Classic webmail client)" \
+			"none"       "Do not install a webmail client" \
+			3>&1 1>&2 2>&3 < /dev/tty) || fail "Installation cancelled by user."
 	fi
 
 	local EXTRAS
 	EXTRAS=$("$TUI_BIN" --backtitle "RivoCP AutoInstaller — Interactive Setup" \
-		--title "Komponenten & Extras (Leertaste = Auswahl)" \
-		--checklist "Zusätzliche Module auswählen:" 16 74 7 \
+		--title "5/5 Components & Extras (Space = Toggle)" \
+		--checklist "Select additional modules:" 16 74 7 \
 		"panel"     "RivoCP Panel v2 (Laravel + Filament 5)" ON \
-		"firewall"  "UFW Firewall verwalten" ON \
-		"pma"       "phpMyAdmin installieren" ON \
+		"firewall"  "Manage UFW Firewall" ON \
+		"pma"       "Install phpMyAdmin" ON \
 		"ftp"       "Pure-FTPd (FTPS TLS=2)" ON \
-		"jailkit"   "Jailkit SSH-Chroot" ON \
-		"quota"     "Dateisystem-Quota aktivieren" OFF \
-		"beszel"    "Beszel Monitoring (Moderne Web-UI + Agent, Port 8090)" OFF \
-		3>&1 1>&2 2>&3 < /dev/tty) || fail "Installation vom Benutzer abgebrochen."
+		"jailkit"   "Jailkit SSH Chroot" ON \
+		"quota"     "Enable filesystem quota" OFF \
+		"beszel"    "Beszel Monitoring (Modern Web UI + Agent, Port 8090)" OFF \
+		3>&1 1>&2 2>&3 < /dev/tty) || fail "Installation cancelled by user."
 
 	clear 2>/dev/null || true
 
@@ -295,7 +295,7 @@ run_tui_wizard() {
 	if [ "$WEB_MODE" != "none" ]; then
 		FORWARD_ARGS+=("--use-php=${PHP_VERS}")
 	fi
-	FORWARD_ARGS+=("--ids=${IDS_MODE}" "--webmail=${WEBMAIL_MODE}" "--lang=de")
+	FORWARD_ARGS+=("--ids=${IDS_MODE}" "--webmail=${WEBMAIL_MODE}" "--lang=en")
 
 	local EXTRAS_NORM=" $(echo "$EXTRAS" | tr -d '"' | tr '\n' ' ') "
 	case "$EXTRAS_NORM" in *" panel "*)     ;; *) FORWARD_ARGS+=(--no-panel) ;; esac
