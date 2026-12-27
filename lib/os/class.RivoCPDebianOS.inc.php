@@ -2948,8 +2948,23 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			. ' && chown ' . escapeshellarg($panel_owner) . ' ' . escapeshellarg($env_file) . ' && chmod 0640 ' . escapeshellarg($env_file);
 		$this->exec($cmd);
 
+		// Grant rivocp read access to /var/vmail, /var/log/mail.log, journald, and Postfix mailq
+		$this->exec('usermod -aG vmail,adm,systemd-journal rivocp 2>/dev/null || true');
+		$this->exec('if [ -d /var/vmail ]; then chmod -R g+rX /var/vmail 2>/dev/null || true; fi');
+		$this->exec('if command -v postconf >/dev/null 2>&1; then postconf -e "authorized_mailq_users = root, rivocp" && systemctl reload postfix 2>/dev/null || true; fi');
+		// Fix Ubuntu 26.04 duplicate cloud-init-base logrotate conflict if present
+		$this->exec('if [ -f /etc/logrotate.d/cloud-init ] && [ -f /etc/logrotate.d/cloud-init-base ]; then rm -f /etc/logrotate.d/cloud-init-base; fi');
+		// Initialize Spatie Laravel Health & register Laravel scheduler cron
+		$this->exec('cd ' . escapeshellarg($panel_dir) . ' && sudo -u rivocp php artisan health:check >/dev/null 2>&1 || true');
+		@file_put_contents('/etc/cron.d/rivocp-scheduler', "* * * * * rivocp /usr/bin/php /usr/local/rivocp/panel/artisan schedule:run >/dev/null 2>&1\n");
+		@chmod('/etc/cron.d/rivocp-scheduler', 0644);
+
 		// Point Panel :8080 vhost to Laravel + Filament 5 Panel v2 (/usr/local/rivocp/panel/public)
 		if(is_file($panel_dir . '/vendor/autoload.php') && is_file('/etc/nginx/sites-available/rivocp.vhost')) {
+			// Disable stock nginx.org default.conf so 999-acme.vhost handles port-80 HTTP-01 challenges
+			if(is_file('/etc/nginx/conf.d/default.conf')) {
+				@rename('/etc/nginx/conf.d/default.conf', '/etc/nginx/conf.d/default.conf.disabled');
+			}
 			$existing = (string) @file_get_contents('/etc/nginx/sites-available/rivocp.vhost');
 			$fpm_sock = 'unix:/var/lib/php8.4-fpm/rivocp.sock';
 			if(preg_match('/fastcgi_pass\s+(unix:[^;]+);/', $existing, $m)) {
@@ -2979,6 +2994,16 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 				. "    add_header X-Frame-Options SAMEORIGIN always;\n"
 				. "    add_header Referrer-Policy strict-origin-when-cross-origin always;\n"
 				. "    add_header Strict-Transport-Security \"max-age=15768000\" always;\n\n"
+				. "    location /_terminal/ws {\n"
+				. "        proxy_pass http://127.0.0.1:8095;\n"
+				. "        proxy_http_version 1.1;\n"
+				. "        proxy_set_header Upgrade \$http_upgrade;\n"
+				. "        proxy_set_header Connection \"upgrade\";\n"
+				. "        proxy_set_header Host \$host;\n"
+				. "        proxy_set_header X-Real-IP \$remote_addr;\n"
+				. "        proxy_read_timeout 3600s;\n"
+				. "        proxy_send_timeout 3600s;\n"
+				. "    }\n\n"
 				. "    location / {\n"
 				. "        try_files \$uri \$uri/ /index.php?\$query_string;\n"
 				. "    }\n\n"
@@ -3012,6 +3037,9 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 				. "\t\tX-Frame-Options \"SAMEORIGIN\"\n"
 				. "\t\tReferrer-Policy \"strict-origin-when-cross-origin\"\n"
 				. "\t\t-Server\n"
+				. "\t}\n\n"
+				. "\thandle /_terminal/ws* {\n"
+				. "\t\treverse_proxy 127.0.0.1:8095\n"
 				. "\t}\n\n"
 				. "\thandle_path /phpmyadmin* {\n"
 				. "\t\troot * /usr/share/phpmyadmin\n"
