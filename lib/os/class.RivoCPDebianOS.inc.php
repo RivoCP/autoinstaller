@@ -3087,7 +3087,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 				. 'if ($k !== "") { $s->setPlainSecret($k); } $s->save(); ';
 		}
 		if(RivoCP::wantsBeszel()) {
-			$bz_url = 'http://' . $host_name . ':8090';
+			$bz_url = 'https://' . $host_name . ':8090';
 			$register_script .= '$b = App\Models\IntegratedService::firstOrNew(["server_id"=>1,"service_key"=>"beszel"]); '
 				. '$b->base_url = ' . var_export($bz_url, true) . '; $b->enabled = "y"; $b->embed_in_panel = "y"; '
 				. 'if (empty($b->sso_secret_encrypted)) { $b->setPlainSecret(bin2hex(random_bytes(32))); } $b->save(); ';
