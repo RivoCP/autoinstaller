@@ -2241,6 +2241,8 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			} elseif(RivoCP::$WEBSERVER === RIVOCP_WEBSERVER_HYBRID) {
 				// Bind Apache2 strictly to 127.0.0.1:8088 so NGINX owns public :80/:443 without port conflict
 				file_put_contents('/etc/apache2/ports.conf', "# Managed by RivoCP Hybrid Mode\nListen 127.0.0.1:8088\n");
+				@file_put_contents('/etc/apache2/conf-available/rivocp-vhosts.conf', "IncludeOptional sites-enabled/*.vhost\n");
+				$this->exec('a2enconf rivocp-vhosts >/dev/null 2>&1 || true');
 				$this->exec('a2dissite 000-default >/dev/null 2>&1 || true');
 				$this->restartService('apache2');
 				$this->restartService('nginx');
