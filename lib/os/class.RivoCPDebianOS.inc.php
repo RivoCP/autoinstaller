@@ -2972,10 +2972,14 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			. ' && chown ' . escapeshellarg($panel_owner) . ' ' . escapeshellarg($env_file) . ' && chmod 0640 ' . escapeshellarg($env_file);
 		$this->exec($cmd);
 
-		// Grant rivocp read access to /var/vmail, /var/log/mail.log, journald, and Postfix mailq
+		// Grant rivocp read access to /var/vmail, /var/log/mail.log, journald, Postfix mailq, and read-only UFW status
 		$this->exec('usermod -aG vmail,adm,systemd-journal rivocp 2>/dev/null || true');
 		$this->exec('if [ -d /var/vmail ]; then chmod -R g+rX /var/vmail 2>/dev/null || true; fi');
 		$this->exec('if command -v postconf >/dev/null 2>&1; then postconf -e "authorized_mailq_users = root, rivocp" && systemctl reload postfix 2>/dev/null || true; fi');
+		if(is_dir('/etc/sudoers.d') && is_file('/usr/sbin/ufw')) {
+			@file_put_contents('/etc/sudoers.d/rivocp-ufw-status', "rivocp ALL=(root) NOPASSWD: /usr/sbin/ufw status numbered\n");
+			@chmod('/etc/sudoers.d/rivocp-ufw-status', 0440);
+		}
 		// Fix Ubuntu 26.04 duplicate cloud-init-base logrotate conflict if present
 		$this->exec('if [ -f /etc/logrotate.d/cloud-init ] && [ -f /etc/logrotate.d/cloud-init-base ]; then rm -f /etc/logrotate.d/cloud-init-base; fi');
 		// Initialize Spatie Laravel Health & register Laravel scheduler cron
