@@ -2827,11 +2827,35 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 
 		$this->exec('systemctl daemon-reload && systemctl enable --now beszel-hub.service 2>&1');
 		$this->exec('sleep 2 && /opt/beszel/beszel --dir /opt/beszel/beszel_data superuser upsert ' . escapeshellarg($su_email) . ' ' . escapeshellarg($su_pass) . ' >/dev/null 2>&1 || true');
-		// Sync active RivoCP admins into Beszel and lock PocketBase users createRule
-		if(is_file('/usr/local/rivocp/panel/artisan')) {
-			$this->exec('cd /usr/local/rivocp/panel && sudo -u rivocp php -r ' . escapeshellarg('require "vendor/autoload.php"; $app = require "bootstrap/app.php"; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); $s = App\Models\IntegratedService::forService("beszel"); if ($s) { app(App\Services\BeszelUserSyncService::class)->sync($s, true, true); }') . ' >/dev/null 2>&1 || true');
+
+		// Configure & start local beszel-agent.service on 127.0.0.1:45876 using Beszel Hub's Ed25519 public key
+		if(is_file('/usr/local/bin/beszel-agent') && is_file('/opt/beszel/beszel_data/id_ed25519')) {
+			$pub_key = trim((string) @shell_exec('ssh-keygen -y -f /opt/beszel/beszel_data/id_ed25519 2>/dev/null'));
+			if($pub_key !== '') {
+				$agent_unit = "[Unit]\n"
+					. "Description=Beszel Monitoring Agent (local RivoCP node)\n"
+					. "After=network-online.target beszel-hub.service\n"
+					. "Wants=network-online.target\n\n"
+					. "[Service]\n"
+					. "Type=simple\n"
+					. "ExecStart=/usr/local/bin/beszel-agent\n"
+					. "Environment=\"LISTEN=127.0.0.1:45876\"\n"
+					. "Environment=\"KEY=" . $pub_key . "\"\n"
+					. "Restart=always\n"
+					. "RestartSec=5\n\n"
+					. "[Install]\n"
+					. "WantedBy=multi-user.target\n";
+				file_put_contents('/etc/systemd/system/beszel-agent.service', $agent_unit);
+				chmod('/etc/systemd/system/beszel-agent.service', 0644);
+				$this->exec('systemctl daemon-reload && systemctl enable --now beszel-agent.service >/dev/null 2>&1 || true');
+			}
 		}
-		RivoCPLog::info('Beszel Monitoring Hub ready at https://' . $host_name . ':8090 (TLS + Zero-Login SSO + RivoCP-only users)', true);
+
+		// Sync active RivoCP admins into Beszel, lock public registration, and register local host as a Beszel system
+		if(is_file('/usr/local/rivocp/panel/artisan')) {
+			$this->exec('cd /usr/local/rivocp/panel && sudo -u rivocp php -r ' . escapeshellarg('require "vendor/autoload.php"; $app = require "bootstrap/app.php"; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); $s = App\Models\IntegratedService::forService("beszel"); if ($s) { app(App\Services\BeszelUserSyncService::class)->sync($s, true, true); } $creds = json_decode((string) @file_get_contents("/etc/rivocpd/beszel-superuser.json"), true); if (is_array($creds) && !empty($creds["email"])) { $tok = Illuminate\Support\Facades\Http::timeout(5)->acceptJson()->post("http://127.0.0.1:8091/api/collections/_superusers/auth-with-password", ["identity"=>$creds["email"],"password"=>$creds["password"]])->json("token"); if ($tok) { $u = Illuminate\Support\Facades\Http::timeout(5)->withToken($tok)->get("http://127.0.0.1:8091/api/collections/users/records")->json("items", []); $uids = array_values(array_filter(array_map(fn($x)=>$x["id"]??null, $u))); $sys = Illuminate\Support\Facades\Http::timeout(5)->withToken($tok)->get("http://127.0.0.1:8091/api/collections/systems/records")->json("items", []); if (count($sys) === 0) { Illuminate\Support\Facades\Http::timeout(5)->withToken($tok)->post("http://127.0.0.1:8091/api/collections/systems/records", ["name"=>gethostname() ?: "localhost", "host"=>"127.0.0.1", "port"=>"45876", "users"=>$uids]); } } }') . ' >/dev/null 2>&1 || true');
+		}
+		RivoCPLog::info('Beszel Monitoring Hub & local Agent ready at https://' . $host_name . ':8090 (TLS + Zero-Login SSO + RivoCP-only users)', true);
 	}
 
 	/**
