@@ -27,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Beszel Lightweight Monitoring Hub (`--beszel` & TUI Wizard):** Added optional Beszel Hub (`beszel-hub.service`, port `8090`) alongside native `rivocpd` Auto-Heal as the modern replacement for Monit.
 
 ### Fixed
+- **Filament JS/CSS/Font Assets Preserved & Published During Install/Update (`rivocp-update.sh`, `class.RivoCPDebianOS.inc.php`):** Excluded `public/js/filament/`, `public/css/filament/`, `public/fonts/filament/`, and `public/storage` from `rsync --delete` in `rivocp-update.sh` and explicitly invoked `php artisan filament:assets --no-interaction` (independent of `composer install` exit status) in both `rivocp-update.sh` and `installRivoCPPanel()`, preventing 404 errors on Filament JS/font assets that broke Alpine dropdowns, sidebar state, and live charts.
 - **CrowdSec Port 8080 Conflict, Panel v2 Vhost & SnappyMail Socket (`class.RivoCPDebianOS.inc.php`, `rivocp-update.sh`):**
   - Reconfigured CrowdSec LAPI (`config.yaml`, `local_api_credentials.yaml`, and `crowdsec-firewall-bouncer.yaml`) from `127.0.0.1:8080` to `127.0.0.1:8085` so port `8080` stays free for RivoCP Panel.
   - Configured NGINX/Apache `:8080` vhost to serve RivoCP Panel v2 (`/usr/local/ispconfig/panel/public`) with `try_files`, `TLSv1.2`/`TLSv1.3`, `http2 on;`, and `ispconfig:ispconfig` ownership for `.env`, `storage/`, and `bootstrap/cache/`.

@@ -41,13 +41,28 @@ fi
 if [ -d "$TMPDIR/core/panel" ] && [ -d "$PANEL_DIR" ]; then
 	echo "  → Updating RivoCP Panel v2 (preserving .env & storage)..."
 	cp -a "$PANEL_DIR/.env" "$TMPDIR/.env.bak" 2>/dev/null || true
-	rsync -a --delete --exclude='.env' --exclude='storage/' --exclude='vendor/' "$TMPDIR/core/panel/" "$PANEL_DIR/" 2>/dev/null \
+	rsync -a --delete \
+		--exclude='.env' \
+		--exclude='storage/' \
+		--exclude='vendor/' \
+		--exclude='public/storage' \
+		--exclude='public/js/filament/' \
+		--exclude='public/css/filament/' \
+		--exclude='public/fonts/filament/' \
+		"$TMPDIR/core/panel/" "$PANEL_DIR/" 2>/dev/null \
 		|| cp -a "$TMPDIR/core/panel/." "$PANEL_DIR/"
 	[ -f "$TMPDIR/.env.bak" ] && cp -a "$TMPDIR/.env.bak" "$PANEL_DIR/.env"
-	(cd "$PANEL_DIR" && COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-interaction -q && php artisan filament:optimize --no-interaction -q) || true
+	(
+		cd "$PANEL_DIR"
+		COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-interaction -q || true
+		php artisan storage:link --no-interaction -q 2>/dev/null || true
+		php artisan filament:assets --no-interaction -q || true
+		php artisan filament:optimize --no-interaction -q || true
+	)
 	PANEL_OWNER="www-data:www-data"
 	id rivocp >/dev/null 2>&1 && PANEL_OWNER="rivocp:rivocp"
 	chown -R "$PANEL_OWNER" "$PANEL_DIR/storage" "$PANEL_DIR/bootstrap/cache" 2>/dev/null || true
+	chmod -R a+rX "$PANEL_DIR/public/js/filament" "$PANEL_DIR/public/css/filament" "$PANEL_DIR/public/fonts/filament" 2>/dev/null || true
 	[ -f "$PANEL_DIR/.env" ] && chown "$PANEL_OWNER" "$PANEL_DIR/.env" && chmod 0640 "$PANEL_DIR/.env" 2>/dev/null || true
 	echo "  ✓ Panel v2 updated"
 fi

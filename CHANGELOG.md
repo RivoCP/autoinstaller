@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **English Default Language & TUI Wizard (`rivocp-ai.sh`, `README.md`):** Translated the interactive TUI setup wizard to English and switched the default `--lang` flag from `de` to `en`.
 
 ### Fixed
+- **Filament JS/CSS/Font Assets Preserved & Published During Install/Update (`rivocp-update.sh`, `class.RivoCPDebianOS.inc.php`):** Excluded `public/js/filament/`, `public/css/filament/`, `public/fonts/filament/`, and `public/storage` from `rsync --delete` in `rivocp-update.sh` and explicitly invoked `php artisan filament:assets --no-interaction` (independent of `composer install` exit status) in both `rivocp-update.sh` and `installRivoCPPanel()`, preventing 404 errors on Filament JS/font assets that broke Alpine dropdowns, sidebar state, and live charts.
 - **Official `nginx.org` Package Name (`class.RivoCPDebianOS.inc.php`):** Install `nginx` instead of `nginx-full` when the official `nginx.org` repository (`/etc/apt/sources.list.d/nginx.list`) is enabled, preventing APT dependency conflicts with distro `nginx-full` / `nginx-common` on Ubuntu 24.04/26.04 and Debian 12/13.
 
 ## [0.0.3] - 2026-12-11
