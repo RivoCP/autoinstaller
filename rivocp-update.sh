@@ -18,6 +18,12 @@ done
 
 [ "$(id -u)" -eq 0 ] || { echo "Must be run as root." >&2; exit 1; }
 
+# Ensure Composer & Go work reliably when invoked from non-interactive systemd services (rivocpd)
+export HOME="${HOME:-/root}"
+export COMPOSER_HOME="${COMPOSER_HOME:-/root/.config/composer}"
+export GOPATH="${GOPATH:-/root/go}"
+export GOCACHE="${GOCACHE:-/root/.cache/go-build}"
+
 TMPDIR="$(mktemp -d /tmp/rivocp-update.XXXXXXXXXX)"
 chmod 0700 "$TMPDIR"
 trap 'rm -rf "$TMPDIR"' EXIT INT TERM
