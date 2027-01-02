@@ -2987,6 +2987,8 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 		$this->exec('if [ -f /etc/logrotate.d/cloud-init ] && [ -f /etc/logrotate.d/cloud-init-base ]; then rm -f /etc/logrotate.d/cloud-init-base; fi');
 		// Initialize Spatie Laravel Health & register Laravel scheduler cron
 		$this->exec('cd ' . escapeshellarg($panel_dir) . ' && sudo -u rivocp php artisan health:check >/dev/null 2>&1 || true');
+		// Provision panel-readable CrowdSec LAPI watcher credentials so the native CrowdSec (IPS) dashboard works out of the box
+		$this->exec('if command -v cscli >/dev/null 2>&1; then mkdir -p /etc/rivocpd && CS_PASS=$(openssl rand -hex 20) && cscli machines add rivocp-panel --password "$CS_PASS" --force -f /etc/rivocpd/crowdsec-panel.yaml >/dev/null 2>&1 && sed -i "s|http://127\\.0\\.0\\.1:8080|http://127.0.0.1:8085|g" /etc/rivocpd/crowdsec-panel.yaml && chown root:rivocp /etc/rivocpd/crowdsec-panel.yaml && chmod 0640 /etc/rivocpd/crowdsec-panel.yaml; fi || true');
 		@file_put_contents('/etc/cron.d/rivocp-scheduler', "* * * * * rivocp /usr/bin/php /usr/local/rivocp/panel/artisan schedule:run >/dev/null 2>&1\n");
 		@chmod('/etc/cron.d/rivocp-scheduler', 0644);
 
