@@ -104,4 +104,23 @@ if [ -f "$NEW_BIN" ]; then
 	fi
 fi
 
+# Provision RivoCP Auth-Security Log & official RivoCP/rivocp CrowdSec parser/scenarios
+mkdir -p /var/log/rivocp
+touch /var/log/rivocp/auth.log
+chown rivocp:adm /var/log/rivocp /var/log/rivocp/auth.log 2>/dev/null || chown www-data:adm /var/log/rivocp /var/log/rivocp/auth.log 2>/dev/null || true
+chmod 0750 /var/log/rivocp
+chmod 0640 /var/log/rivocp/auth.log
+
+if [ -d /etc/crowdsec ]; then
+	echo "  → Syncing RivoCP/rivocp CrowdSec parser & bruteforce scenarios..."
+	mkdir -p /etc/crowdsec/parsers/s01-parse /etc/crowdsec/scenarios /etc/crowdsec/acquis.d
+	HUB_BASE="https://raw.githubusercontent.com/RivoCP/crowdsec-agent/main/hub"
+	if curl -fsSL "${HUB_BASE}/parsers/s01-parse/RivoCP/rivocp-logs.yaml" -o /etc/crowdsec/parsers/s01-parse/rivocp-logs.yaml 2>/dev/null \
+		&& curl -fsSL "${HUB_BASE}/scenarios/RivoCP/rivocp-bf.yaml" -o /etc/crowdsec/scenarios/rivocp-bf.yaml 2>/dev/null \
+		&& curl -fsSL "${HUB_BASE}/acquis.d/rivocp.yaml" -o /etc/crowdsec/acquis.d/rivocp.yaml 2>/dev/null; then
+		systemctl reload crowdsec.service 2>/dev/null || systemctl restart crowdsec.service 2>/dev/null || true
+		echo "  ✓ RivoCP/rivocp CrowdSec collection active"
+	fi
+fi
+
 echo "└─ RivoCP update complete!"
