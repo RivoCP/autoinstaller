@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.0.0] - 2027-01-02
+
 ### Changed
 - **English Default Language & TUI Wizard (`rivocp-ai.sh`, `README.md`):** Translated the interactive TUI setup wizard to English and switched the default `--lang` flag from `de` to `en`.
 
