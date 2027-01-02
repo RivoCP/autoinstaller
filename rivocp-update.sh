@@ -67,6 +67,7 @@ if [ -d "$TMPDIR/core/panel" ] && [ -d "$PANEL_DIR" ]; then
 		php artisan package:discover --no-interaction -q 2>/dev/null || true
 		php artisan storage:link --no-interaction -q 2>/dev/null || true
 		php artisan filament:assets --no-interaction -q || true
+		[ "$CHANNEL" = "stable" ] && php artisan rivocp:patches:apply --no-interaction -q 2>/dev/null || true
 		php artisan optimize:clear --no-interaction -q 2>/dev/null || true
 		php artisan filament:optimize --no-interaction -q || true
 	)

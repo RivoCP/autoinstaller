@@ -2970,6 +2970,7 @@ SCRIPTWHITELIST=/usr/bin/lwp-request';
 			. ' && php artisan key:generate --force --no-interaction 2>&1'
 			. ' && php artisan storage:link --no-interaction 2>&1 || true'
 			. ' && php artisan filament:assets --no-interaction 2>&1 || true'
+			. ' && php artisan rivocp:patches:apply --no-interaction 2>&1 || true'
 			. ' && php artisan filament:optimize --no-interaction 2>&1 || true'
 			. ' && chown -R ' . escapeshellarg($panel_owner) . ' ' . escapeshellarg($panel_dir . '/storage') . ' ' . escapeshellarg($panel_dir . '/bootstrap/cache')
 			. ' && chown ' . escapeshellarg($panel_owner) . ' ' . escapeshellarg($env_file) . ' && chmod 0640 ' . escapeshellarg($env_file);

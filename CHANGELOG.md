@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- **Automatic Micro-Patch Application on Fresh Install & Stable Updates (`class.RivoCPDebianOS.inc.php`, `rivocp-update.sh`):** Invokes `php artisan rivocp:patches:apply --no-interaction` automatically at the end of fresh panel installations and `stable` channel updates so newly provisioned servers start 100% patched with all signed `RivoCP/registry/patches.json` hotfixes applied.
+
 ## [1.0.0] - 2027-01-02
 
 ### Changed
